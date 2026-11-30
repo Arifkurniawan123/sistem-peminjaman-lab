@@ -75,13 +75,13 @@
                     Pengajuan Masuk
                 </flux:sidebar.item>
 
-                                {{-- 1b. Alat Rusak & Ganti Rugi --}}
+                {{-- 1b. Alat Rusak & Ganti Rugi --}}
                 <flux:sidebar.item icon="exclamation-triangle" :href="route('admin.alat-rusak')"
-                    :current="request()->routeIs('admin.alat-rusak*')" wire:navigate>
+                    :current="request()->routeIs('admin.alat-rusak*') || request()->is('admin/alat-rusak*')" wire:navigate>
                     Alat Rusak
                 </flux:sidebar.item>
 
-                {{-- 2. Kelola Invoice (BARU) --}}
+                {{-- 2. Kelola Invoice --}}
                 <flux:sidebar.item icon="document-duplicate" :href="route('admin.invoice.index')"
                     :current="request()->routeIs('admin.invoice*')" wire:navigate>
                     Kelola Invoice
