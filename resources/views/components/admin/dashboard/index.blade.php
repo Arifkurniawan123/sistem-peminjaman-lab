@@ -23,14 +23,7 @@
                     {{ $stats['total_bahan'] }}
                 </div>
             </div>
-
-            <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4">
-                <div class="text-xs text-zinc-500 dark:text-zinc-400">Total Mahasiswa</div>
-                <div class="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 mt-1">
-                    {{ $stats['total_mahasiswa'] }}
-                </div>
-            </div>
-
+            
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4">
                 <div class="text-xs text-zinc-500 dark:text-zinc-400">Pengajuan Menunggu</div>
                 <div class="text-2xl font-semibold text-zinc-800 dark:text-zinc-100 mt-1">

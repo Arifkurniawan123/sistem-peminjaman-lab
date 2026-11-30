@@ -9,16 +9,21 @@ class Peminjaman extends Model
     protected $table = 'peminjaman_alat';
 
     protected $fillable = [
-        'mahasiswa_id',
+        'invoice_id',
+        'peminjam_id',
         'alat_id',
+        'praktikum_id',
         'tanggal_pinjam',
         'tanggal_kembali',
         'jumlah',
         'jumlah_kembali',
-        'praktikum',
+        'jumlah_rusak', 
+        'jumlah_diganti',
         'status',
         'kondisi_kembali',
         'keterangan',
+        'jumlah_usulan',
+        'status_perubahan' 
     ];
 
     protected $casts = [
@@ -26,17 +31,24 @@ class Peminjaman extends Model
         'tanggal_kembali' => 'date',
         'jumlah'          => 'integer',
         'jumlah_kembali'  => 'integer',
+        'jumlah_rusak'    => 'integer', 
+        'jumlah_diganti'  => 'integer', 
     ];
 
     // ===== RELASI =====
-    public function mahasiswa()
+    public function peminjam()
     {
-        return $this->belongsTo(Mahasiswa::class, 'mahasiswa_id');
+        return $this->belongsTo(Peminjam::class, 'peminjam_id');
     }
 
     public function alat()
     {
         return $this->belongsTo(Alat::class, 'alat_id');
+    }
+
+    public function praktikum()
+    {
+        return $this->belongsTo(Praktikum::class, 'praktikum_id');
     }
 
     // ===== SCOPE =====
@@ -122,6 +134,18 @@ class Peminjaman extends Model
         return $this->jumlah_kembali >= $this->jumlah;
     }
 
+    // ===== HELPER ALAT RUSAK / GANTI RUGI =====
+    /** Alat rusak yang belum diganti peminjam (belum masuk lagi ke stok). */
+    public function jumlahBelumDiganti(): int
+    {
+        return max(0, (int) $this->jumlah_rusak - (int) $this->jumlah_diganti);
+    }
+
+    public function adaRusakBelumDiganti(): bool
+    {
+        return $this->jumlahBelumDiganti() > 0;
+    }
+
     // ===== ACCESSOR =====
     public function getStatusLabelAttribute(): string
     {
@@ -145,5 +169,9 @@ class Peminjaman extends Model
             'ditolak'      => 'red',
             default        => 'zinc',
         };
+    }
+    public function invoice()
+    {
+        return $this->belongsTo(Invoice::class, 'invoice_id');
     }
 }

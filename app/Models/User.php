@@ -53,12 +53,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             : $initials;
     }
 
-    // ===== RELASI =====
-    public function mahasiswa()
-    {
-        return $this->hasOne(Mahasiswa::class);
-    }
-
     // ===== HELPER ROLE =====
     public function isAdmin(): bool
     {

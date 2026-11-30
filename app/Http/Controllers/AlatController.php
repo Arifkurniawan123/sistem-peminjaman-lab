@@ -5,74 +5,98 @@ namespace App\Http\Controllers;
 use App\Models\Alat;
 use App\Models\Kategori;
 use App\Models\Satuan;
+use App\Models\Ukuran;
+use App\Validations\AlatValidation;
 use Illuminate\Http\Request;
 
 class AlatController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $title = 'Data Alat';
-        $alats = Alat::latest()->get();
+        $search = $request->input('search');
 
-        return view('components.admin.alat.index', compact('title', 'alats'));
+        $alats = Alat::with('ukuran')
+            ->when($search, function ($query, $search) {
+                return $query->where('nama_alat', 'like', '%' . $search . '%');
+            })
+            ->orderBy('nama_alat', 'asc') 
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('components.admin.alat.index', compact('title', 'alats', 'search'));
     }
 
     public function create()
     {
-        $title = 'Tambah Alat';
-        $kategoris=Kategori::alat()->pluck('nama');
-        $satuans=Satuan::pluck('nama');
+        $title     = 'Tambah Alat';
+        $kategoris = Kategori::orderBy('nama', 'asc')->pluck('nama');
+        $satuans   = Satuan::alat()->orderBy('nama', 'asc')->pluck('nama');
+        $ukurans   = Ukuran::orderBy('nama', 'asc')->get();
 
-        return view('components.admin.alat.create', compact('title','kategoris','satuans'));
+        return view('components.admin.alat.create', compact('title', 'kategoris', 'satuans', 'ukurans'));
     }
 
     public function store(Request $request)
     {
-        $items = $request->input('items', []);
+        $validated = $request->validate(
+            AlatValidation::store(),
+            AlatValidation::messages()
+        );
 
-        foreach ($items as $item) {
-            // Skip baris kosong
+        $count = 0;
+        foreach ($validated['items'] as $item) {
             if (empty($item['nama_alat'])) {
                 continue;
             }
-
             Alat::create([
                 'nama_alat' => $item['nama_alat'],
                 'kategori'  => $item['kategori'] ?? null,
                 'stok'      => $item['stok'] ?? 0,
                 'satuan'    => $item['satuan'] ?? null,
+                'ukuran_id' => !empty($item['ukuran_id']) ? $item['ukuran_id'] : null,
             ]);
+            $count++;
         }
 
-        return redirect()->route('admin.alat');
+        return redirect()->route('admin.alat')->with('success', "{$count} data alat berhasil ditambahkan.");
     }
 
     public function edit($id)
     {
-        $title = 'Edit Alat';
-        $alat  = Alat::findOrFail($id);
-        $kategoris=Kategori::alat()->pluck('nama');
-        $satuans=Satuan::pluck('nama');
+        $title     = 'Edit Alat';
+        $alat      = Alat::findOrFail($id);
+        $kategoris = Kategori::orderBy('nama', 'asc')->pluck('nama');
+        $satuans   = Satuan::alat()->orderBy('nama', 'asc')->pluck('nama');
+        $ukurans   = Ukuran::orderBy('nama', 'asc')->get();
 
-        return view('components.admin.alat.edit', compact('title', 'alat','kategoris','satuans'));
+        return view('components.admin.alat.edit', compact('title', 'alat', 'kategoris', 'satuans', 'ukurans'));
     }
 
     public function update(Request $request, $id)
     {
+        $validated = $request->validate(
+            AlatValidation::update(),
+            AlatValidation::messages()
+        );
+
         Alat::findOrFail($id)->update([
-            'nama_alat' => $request->nama_alat,
-            'kategori'  => $request->kategori,
-            'stok'      => $request->stok ?? 0,
-            'satuan'    => $request->satuan,
+            'nama_alat' => $validated['nama_alat'],
+            'kategori'  => $validated['kategori'] ?? null,
+            'stok'      => $validated['stok'] ?? 0,
+            'satuan'    => $validated['satuan'] ?? null,
+            'ukuran_id' => $validated['ukuran_id'] ?? null,
         ]);
 
-        return redirect()->route('admin.alat');
+        return redirect()->route('admin.alat')->with('success', 'Data alat berhasil diperbarui.');
     }
 
     public function destroy($id)
     {
-        Alat::findOrFail($id)->delete();
+        $alat = Alat::findOrFail($id);
+        $nama = $alat->nama_alat;
+        $alat->delete();
 
-        return redirect()->route('admin.alat');
+        return redirect()->route('admin.alat')->with('success', "Alat \"{$nama}\" berhasil dihapus.");
     }
 }

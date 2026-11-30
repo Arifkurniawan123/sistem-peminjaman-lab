@@ -9,24 +9,32 @@ class Pemakaian extends Model
     protected $table = 'pemakaian_bahan';
 
     protected $fillable = [
-        'mahasiswa_id',
+        'invoice_id',
+        'peminjam_id',
         'bahan_id',
+        'praktikum_id',
         'tanggal_pakai',
-        'semester',
-        'praktikum',
         'jumlah',
+        'jumlah_botol',
+        'jumlah_loose',
         'status',
         'keterangan',
+        'jumlah_usulan',
+        'status_perubahan' 
     ];
 
     protected $casts = [
         'tanggal_pakai' => 'date',
-        'jumlah'        => 'integer',
+        'jumlah'        => 'decimal:10', 
+        'jumlah_botol'  => 'decimal:10', 
+        'jumlah_loose'  => 'decimal:10', 
+        'jumlah_usulan' => 'decimal:10', 
     ];
 
-    public function mahasiswa()
+    // ===== RELASI =====
+    public function peminjam()
     {
-        return $this->belongsTo(Mahasiswa::class, 'mahasiswa_id');
+        return $this->belongsTo(Peminjam::class, 'peminjam_id');
     }
 
     public function bahan()
@@ -34,6 +42,12 @@ class Pemakaian extends Model
         return $this->belongsTo(Bahan::class, 'bahan_id');
     }
 
+    public function praktikum()
+    {
+        return $this->belongsTo(Praktikum::class, 'praktikum_id');
+    }
+
+    // ===== SCOPE =====
     public function scopeMenunggu($query)
     {
         return $query->where('status', 'menunggu');
@@ -54,6 +68,7 @@ class Pemakaian extends Model
         return $query->whereIn('status', ['diserahkan', 'ditolak']);
     }
 
+    // ===== HELPER =====
     public function isMenunggu(): bool
     {
         return $this->status === 'menunggu';
@@ -69,6 +84,7 @@ class Pemakaian extends Model
         return $this->status === 'ditolak';
     }
 
+    // ===== ACCESSOR =====
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
@@ -87,5 +103,42 @@ class Pemakaian extends Model
             'ditolak'    => 'red',
             default      => 'zinc',
         };
+    }
+
+    // ===== TOTAL BIAYA =====
+    public function getTotalBiayaAttribute(): float
+    {
+        return ($this->bahan->biaya ?? 0) * $this->jumlah;
+    }
+
+    public function getDetailPemakaianAttribute(): string
+    {
+        $botol = $this->jumlah_botol;
+        $loose = $this->jumlah_loose;
+        $satuan = $this->bahan->satuan ?? '';
+
+        if ($botol > 0 && $loose > 0) {
+            return "{$botol} botol + {$loose} {$satuan}";
+        }
+
+        if ($botol > 0) {
+            return "{$botol}botol";
+        }
+
+        if ($loose > 0) {
+            return "{$loose}{$satuan}";
+        }
+
+        return "{$this->jumlah}{$satuan}";
+    }
+
+    public function getTotalAttribute(): string
+    {
+        return $this->jumlah . '' . ($this->bahan->satuan ?? '');
+    }
+
+    public function invoice()
+    {
+        return $this->belongsTo(Invoice::class, 'invoice_id');
     }
 }

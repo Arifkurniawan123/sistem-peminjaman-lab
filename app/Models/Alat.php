@@ -6,12 +6,22 @@ use Illuminate\Database\Eloquent\Model;
 
 class Alat extends Model
 {
+    protected $table = 'alat';
 
-    protected $table='alat';
+    protected $fillable = [
+        'nama_alat',
+        'kategori',
+        'stok',
+        'satuan',
+        'ukuran_id',
+    ];
 
-    protected $fillable=['nama_alat','kategori','stok','satuan'];
+    protected $casts = [
+        'stok' => 'integer',
+    ];
 
-    protected $casts = ['stok'=>'integer'];
-
-    //
+    public function ukuran()
+    {
+        return $this->belongsTo(Ukuran::class, 'ukuran_id');
+    }
 }

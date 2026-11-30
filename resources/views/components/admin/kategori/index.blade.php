@@ -15,6 +15,17 @@
             </flux:button>
         </div>
 
+        {{-- SEARCH BAR --}}
+        <form method="GET" action="{{ route('admin.kategori') }}" class="mb-4 flex gap-2">
+            <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari nama kategori..."
+                class="w-full max-w-sm border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
+            <flux:button type="submit" variant="primary" icon="magnifying-glass">Cari</flux:button>
+            @if ($search)
+                <flux:button :href="route('admin.kategori')" variant="ghost" icon="x-mark" wire:navigate>Reset
+                </flux:button>
+            @endif
+        </form>
+
         {{-- TABEL --}}
         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
             <table class="w-full text-sm">
@@ -22,40 +33,32 @@
                     <tr class="border-b border-zinc-200 dark:border-zinc-700">
                         <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400 w-12">No</th>
                         <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Nama</th>
-                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400 w-32">Tipe</th>
+
                         <th class="px-4 py-3 text-right font-medium text-zinc-600 dark:text-zinc-400 w-40">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($kategoris as $i => $k)
-                        <tr class="border-b border-zinc-100 dark:border-zinc-700/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                        <tr
+                            class="border-b border-zinc-100 dark:border-zinc-700/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                             <td class="px-4 py-3 text-zinc-500">{{ $i + 1 }}</td>
                             <td class="px-4 py-3 font-medium text-zinc-800 dark:text-zinc-100">{{ $k->nama }}</td>
                             <td class="px-4 py-3">
-                                @if($k->tipe === 'alat')
-                                    <span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold
-                                        bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-                                        Alat
-                                    </span>
-                                @else
-                                    <span class="inline-flex px-2 py-0.5 rounded text-xs font-semibold
-                                        bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                                        Bahan
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3">
                                 <div class="flex justify-end gap-2">
-                                    <flux:button :href="route('admin.kategori.edit', $k->id)"
-                                                 size="sm" variant="ghost" icon="pencil" wire:navigate>
+                                    <flux:button :href="route('admin.kategori.edit', $k->id)" size="sm"
+                                        variant="ghost" icon="pencil" wire:navigate>
                                         Edit
                                     </flux:button>
 
                                     <form method="POST" action="{{ route('admin.kategori.destroy', $k->id) }}"
-                                          onsubmit="return confirm('Yakin hapus kategori {{ $k->nama }}?')">
+                                        id="delete-form-{{ $k->id }}"
+                                        onsubmit="event.preventDefault(); confirmDelete('{{ $k->id }}', @js($k->nama))">
+
                                         @csrf
                                         @method('DELETE')
-                                        <flux:button type="submit" size="sm" variant="ghost" icon="trash" class="text-red-600">
+
+                                        <flux:button type="submit" size="sm" variant="ghost" icon="trash"
+                                            class="text-red-600">
                                             Hapus
                                         </flux:button>
                                     </form>
@@ -72,10 +75,43 @@
                 </tbody>
             </table>
 
-            <div class="px-4 py-3 border-t border-zinc-200 dark:border-zinc-700 text-xs text-zinc-500 dark:text-zinc-400">
-                Menampilkan {{ $kategoris->count() }} data
+
+            {{-- FOOTER TABEL & PAGINATION --}}
+            <div
+                class="px-4 py-3 border-t border-zinc-200 dark:border-zinc-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">
+                    Menampilkan {{ $kategoris->firstItem() ?? 0 }} - {{ $kategoris->lastItem() ?? 0 }} dari
+                    {{ $kategoris->total() }} data
+                </div>
+                <div class="[&_p]:hidden [&_div.hidden]:flex">
+                    {{ $kategoris->links() }}
+                </div>
             </div>
         </div>
+
+    </flux:main>
+
+    {{-- SCRIPT SWEETALERT UNTUK HAPUS --}}
+    <script>
+        function confirmDelete(id, nama) {
+            Swal.fire({
+                title: 'Yakin hapus?',
+                text: "Kategori '" + nama + "' akan dihapus permanen!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, Hapus!',
+                cancelButtonText: 'Batal',
+                background: document.documentElement.classList.contains('dark') ? '#18181b' : '#ffffff',
+                color: document.documentElement.classList.contains('dark') ? '#f4f4f5' : '#18181b',
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById('delete-form-' + id).submit();
+                }
+            });
+        }
+    </script>
 
     </flux:main>
 </x-layouts::app.sidebar>

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Facades\URL; // ⬅️ Tambahkan ini
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,6 +24,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // ⬅️ Paksa HTTPS saat di production (Vercel)
+        if (config('app.env') === 'production') {
+            URL::forceScheme('https');
+        }
+
         $this->configureDefaults();
     }
 

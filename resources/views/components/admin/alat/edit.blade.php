@@ -12,6 +12,23 @@
         {{-- FORM --}}
         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6 max-w-2xl">
 
+            @if ($errors->any())
+                <div
+                    class="mb-6 px-6 py-4 rounded-lg bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800">
+                    <p class="font-bold text-red-700 dark:text-red-400 mb-2">Ups! Ada yang salah:</p>
+                    <ul class="list-disc list-inside text-sm text-red-600 dark:text-red-400 space-y-1">
+                        @foreach ($errors->all() as $error)
+                            {{-- Cek apakah pesan ini sudah pernah ditampilkan --}}
+                            @if (!in_array($error, $displayedErrors ?? []))
+                                <li>{{ $error }}</li>
+                                @php $displayedErrors[] = $error; @endphp
+                            @endif
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+
             <form method="POST" action="{{ route('admin.alat.update', $alat->id) }}" class="space-y-5">
                 @csrf
                 @method('PUT')
@@ -36,7 +53,7 @@
                     </label>
                     <select name="kategori"
                         class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
-               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
+                                   focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
                         <option value="">-- Pilih Kategori --</option>
                         @foreach ($kategoris as $k)
                             <option value="{{ $k }}" @selected(old('kategori', $alat->kategori) == $k)>
@@ -70,7 +87,7 @@
                         </label>
                         <select name="satuan"
                             class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
-               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
+                                       focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
                             <option value="">-- Pilih Satuan --</option>
                             @foreach ($satuans as $s)
                                 <option value="{{ $s }}" @selected(old('satuan', $alat->satuan) == $s)>
@@ -85,8 +102,28 @@
 
                 </div>
 
+                {{-- Ukuran --}}
+                <div>
+                    <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                        Ukuran
+                    </label>
+                    <select name="ukuran_id"
+                        class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
+                                   focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
+                        <option value="">-- Pilih Ukuran --</option>
+                        @foreach ($ukurans as $u)
+                            <option value="{{ $u->id }}" @selected(old('ukuran_id', $alat->ukuran_id) == $u->id)>
+                                {{ $u->nama }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('ukuran_id')
+                        <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 {{-- TOMBOL --}}
-                <div class="flex gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-700 pt-5">
+                <div class="flex gap-2 pt-5 border-t border-zinc-200 dark:border-zinc-700">
                     <flux:button type="submit" variant="primary" icon="check">
                         Update
                     </flux:button>

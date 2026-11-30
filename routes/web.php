@@ -6,69 +6,144 @@ use App\Http\Controllers\AlatController;
 use App\Http\Controllers\BahanController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\SatuanController;
+use App\Http\Controllers\UkuranController;
+use App\Http\Controllers\PeminjamController;
+use App\Http\Controllers\PraktikumController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\PengajuanController;
-use App\Http\Controllers\Mahasiswacontroller;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LaporanAlatController;
+use App\Http\Controllers\LaporanBahanController;
+use App\Http\Controllers\FormPeminjamanController;
+use App\Http\Controllers\AlatRusakController;
+
+// ==========================================
+// 1. HALAMAN PUBLIK (TANPA LOGIN)
+// ==========================================
+
+Route::get('/', function () {
+    if (auth()->check()) {
+        return redirect('/admin/dashboard');
+    }
+    return redirect('/login');
+});
+
+// Form Peminjam (Bebas diakses mahasiswa/dosen)
+Route::get('/peminjam/form', [FormPeminjamanController::class, 'formPeminjam'])->name('peminjam.form');
+Route::post('/peminjam/form', [FormPeminjamanController::class, 'storeFormPeminjam'])->name('peminjam.form.store');
+
+// Invoice & Cek Order (Public)
+Route::get('/invoice/{kode_invoice}', [InvoiceController::class, 'show'])->name('peminjam.invoice.show');
+Route::post('/invoice/proses', [InvoiceController::class, 'proses'])->name('peminjam.invoice.proses');
+
+Route::get('/cek-order', [InvoiceController::class, 'cekOrder'])->name('peminjam.cek-order');
+Route::post('/cek-order/proses', [InvoiceController::class, 'prosesCekOrder'])->name('peminjam.cek-order.proses');
 
 
+// ==========================================
+// 2. AREA ADMIN (WAJIB LOGIN)
+// ==========================================
+Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
 
+    // ===== DASHBOARD =====
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/notifications/check', [PengajuanController::class, 'checkNotifications'])->name('notifications.check');
 
-Route::get('/', fn() => redirect('/admin/dashboard'));
+    // ===== MASTER DATA =====
+    // Alat
+    Route::get('/alat',            [AlatController::class, 'index'])->name('alat');
+    Route::get('/alat/create',     [AlatController::class, 'create'])->name('alat.create');
+    Route::post('/alat',           [AlatController::class, 'store'])->name('alat.store');
+    Route::get('/alat/{id}/edit',  [AlatController::class, 'edit'])->name('alat.edit');
+    Route::put('/alat/{id}',       [AlatController::class, 'update'])->name('alat.update');
+    Route::delete('/alat/{id}',    [AlatController::class, 'destroy'])->name('alat.destroy');
 
-// Dashboard
-Route::get('/admin/dashboard', [DashboardController::class, 'index'])
-    ->name('admin.dashboard');
+    // Bahan
+    Route::get('/bahan',            [BahanController::class, 'index'])->name('bahan');
+    Route::get('/bahan/create',     [BahanController::class, 'create'])->name('bahan.create');
+    Route::post('/bahan',           [BahanController::class, 'store'])->name('bahan.store');
+    Route::get('/bahan/{id}/edit',  [BahanController::class, 'edit'])->name('bahan.edit');
+    Route::put('/bahan/{id}',       [BahanController::class, 'update'])->name('bahan.update');
+    Route::delete('/bahan/{id}',    [BahanController::class, 'destroy'])->name('bahan.destroy');
 
-// Alat — 6 route
-Route::get('/admin/alat',            [AlatController::class, 'index'])->name('admin.alat');
-Route::get('/admin/alat/create',     [AlatController::class, 'create'])->name('admin.alat.create');
-Route::post('/admin/alat',           [AlatController::class, 'store'])->name('admin.alat.store');
-Route::get('/admin/alat/{id}/edit',  [AlatController::class, 'edit'])->name('admin.alat.edit');
-Route::put('/admin/alat/{id}',       [AlatController::class, 'update'])->name('admin.alat.update');
-Route::delete('/admin/alat/{id}',    [AlatController::class, 'destroy'])->name('admin.alat.destroy');
+    // Kategori
+    Route::get('/kategori',            [KategoriController::class, 'index'])->name('kategori');
+    Route::get('/kategori/create',     [KategoriController::class, 'create'])->name('kategori.create');
+    Route::post('/kategori',           [KategoriController::class, 'store'])->name('kategori.store');
+    Route::get('/kategori/{id}/edit',  [KategoriController::class, 'edit'])->name('kategori.edit');
+    Route::put('/kategori/{id}',       [KategoriController::class, 'update'])->name('kategori.update');
+    Route::delete('/kategori/{id}',    [KategoriController::class, 'destroy'])->name('kategori.destroy');
 
-Route::get('/admin/bahan',            [BahanController::class, 'index'])->name('admin.bahan');
-Route::get('/admin/bahan/create',     [BahanController::class, 'create'])->name('admin.bahan.create');
-Route::post('/admin/bahan',           [BahanController::class, 'store'])->name('admin.bahan.store');
-Route::get('/admin/bahan/{id}/edit',  [BahanController::class, 'edit'])->name('admin.bahan.edit');
-Route::put('/admin/bahan/{id}',       [BahanController::class, 'update'])->name('admin.bahan.update');
-Route::delete('/admin/bahan/{id}',    [BahanController::class, 'destroy'])->name('admin.bahan.destroy');
+    // Satuan
+    Route::get('/satuan',            [SatuanController::class, 'index'])->name('satuan');
+    Route::get('/satuan/create',     [SatuanController::class, 'create'])->name('satuan.create');
+    Route::post('/satuan',           [SatuanController::class, 'store'])->name('satuan.store');
+    Route::get('/satuan/{id}/edit',  [SatuanController::class, 'edit'])->name('satuan.edit');
+    Route::put('/satuan/{id}',       [SatuanController::class, 'update'])->name('satuan.update');
+    Route::delete('/satuan/{id}',    [SatuanController::class, 'destroy'])->name('satuan.destroy');
 
-Route::get('/admin/kategori',            [KategoriController::class, 'index'])->name('admin.kategori');
-Route::get('/admin/kategori/create',     [KategoriController::class, 'create'])->name('admin.kategori.create');
-Route::post('/admin/kategori',           [KategoriController::class, 'store'])->name('admin.kategori.store');
-Route::get('/admin/kategori/{id}/edit',  [KategoriController::class, 'edit'])->name('admin.kategori.edit');
-Route::put('/admin/kategori/{id}',       [KategoriController::class, 'update'])->name('admin.kategori.update');
-Route::delete('/admin/kategori/{id}',    [KategoriController::class, 'destroy'])->name('admin.kategori.destroy');
+    // Ukuran
+    Route::get('/ukuran',            [UkuranController::class, 'index'])->name('ukuran');
+    Route::get('/ukuran/create',     [UkuranController::class, 'create'])->name('ukuran.create');
+    Route::post('/ukuran',           [UkuranController::class, 'store'])->name('ukuran.store');
+    Route::get('/ukuran/{id}/edit',  [UkuranController::class, 'edit'])->name('ukuran.edit');
+    Route::put('/ukuran/{id}',       [UkuranController::class, 'update'])->name('ukuran.update');
+    Route::delete('/ukuran/{id}',    [UkuranController::class, 'destroy'])->name('ukuran.destroy');
 
-// Satuan
-Route::get('/admin/satuan',            [SatuanController::class, 'index'])->name('admin.satuan');
-Route::get('/admin/satuan/create',     [SatuanController::class, 'create'])->name('admin.satuan.create');
-Route::post('/admin/satuan',           [SatuanController::class, 'store'])->name('admin.satuan.store');
-Route::get('/admin/satuan/{id}/edit',  [SatuanController::class, 'edit'])->name('admin.satuan.edit');
-Route::put('/admin/satuan/{id}',       [SatuanController::class, 'update'])->name('admin.satuan.update');
-Route::delete('/admin/satuan/{id}',    [SatuanController::class, 'destroy'])->name('admin.satuan.destroy');
+    // Peminjam
+    Route::get('/peminjam',            [PeminjamController::class, 'index'])->name('peminjam');
+    Route::get('/peminjam/create',     [PeminjamController::class, 'create'])->name('peminjam.create');
+    Route::post('/peminjam',           [PeminjamController::class, 'store'])->name('peminjam.store');
+    Route::get('/peminjam/{id}/edit',  [PeminjamController::class, 'edit'])->name('peminjam.edit');
+    Route::put('/peminjam/{id}',       [PeminjamController::class, 'update'])->name('peminjam.update');
+    Route::delete('/peminjam/{id}',    [PeminjamController::class, 'destroy'])->name('peminjam.destroy');
 
-// Mahasiswa
-Route::get('/admin/mahasiswa',            [MahasiswaController::class, 'index'])->name('admin.mahasiswa');
-Route::get('/admin/mahasiswa/create',     [MahasiswaController::class, 'create'])->name('admin.mahasiswa.create');
-Route::post('/admin/mahasiswa',           [MahasiswaController::class, 'store'])->name('admin.mahasiswa.store');
-Route::get('/admin/mahasiswa/{id}/edit',  [MahasiswaController::class, 'edit'])->name('admin.mahasiswa.edit');
-Route::put('/admin/mahasiswa/{id}',       [MahasiswaController::class, 'update'])->name('admin.mahasiswa.update');
-Route::delete('/admin/mahasiswa/{id}',    [MahasiswaController::class, 'destroy'])->name('admin.mahasiswa.destroy');
+    // Praktikum
+    Route::get('/praktikum',            [PraktikumController::class, 'index'])->name('praktikum');
+    Route::get('/praktikum/create',     [PraktikumController::class, 'create'])->name('praktikum.create');
+    Route::post('/praktikum',           [PraktikumController::class, 'store'])->name('praktikum.store');
+    Route::get('/praktikum/{id}/edit',  [PraktikumController::class, 'edit'])->name('praktikum.edit');
+    Route::put('/praktikum/{id}',       [PraktikumController::class, 'update'])->name('praktikum.update');
+    Route::delete('/praktikum/{id}',    [PraktikumController::class, 'destroy'])->name('praktikum.destroy');
 
-// Halaman utama
-Route::get('/admin/pengajuan', [PengajuanController::class, 'index'])
-    ->name('admin.pengajuan');
+    // Import Data
+    Route::prefix('import')->name('import.')->group(function () {
+        Route::get('/',                [ImportController::class, 'index'])->name('index');
+        Route::get('/template/{tipe}', [ImportController::class, 'template'])->name('template');
+        Route::post('/preview/{tipe}', [ImportController::class, 'preview'])->name('preview');
+        Route::post('/store/{tipe}',   [ImportController::class, 'store'])->name('store');
+        Route::post('/cancel/{tipe}',  [ImportController::class, 'cancel'])->name('cancel');
+        Route::get('/errors/{tipe}',   [ImportController::class, 'errorReport'])->name('errorReport');
+    });
 
-// Peminjaman Alat
-Route::get('/admin/pengajuan/alat/create',           [PengajuanController::class, 'createAlat'])->name('admin.pengajuan.alat.create');
-Route::post('/admin/pengajuan/alat',                 [PengajuanController::class, 'storeAlat'])->name('admin.pengajuan.alat.store');
-Route::post('/admin/pengajuan/alat/{id}/serahkan',   [PengajuanController::class, 'serahkanAlat'])->name('admin.pengajuan.alat.serahkan');
-Route::post('/admin/pengajuan/alat/{id}/tolak',      [PengajuanController::class, 'tolakAlat'])->name('admin.pengajuan.alat.tolak');
-Route::post('/admin/pengajuan/alat/{id}/kembali',    [PengajuanController::class, 'terimaKembali'])->name('admin.pengajuan.alat.kembali');
+    // ===== TRANSAKSI: PENGAJUAN =====
+    Route::get('/pengajuan', [PengajuanController::class, 'index'])->name('pengajuan');
 
-// Pemakaian Bahan
-Route::get('/admin/pengajuan/bahan/create',          [PengajuanController::class, 'createBahan'])->name('admin.pengajuan.bahan.create');
-Route::post('/admin/pengajuan/bahan',                [PengajuanController::class, 'storeBahan'])->name('admin.pengajuan.bahan.store');
-Route::post('/admin/pengajuan/bahan/{id}/serahkan',  [PengajuanController::class, 'serahkanBahan'])->name('admin.pengajuan.bahan.serahkan');
-Route::post('/admin/pengajuan/bahan/{id}/tolak',     [PengajuanController::class, 'tolakBahan'])->name('admin.pengajuan.bahan.tolak');
+    // Aksi edit jumlah (per item)
+    Route::post('/pengajuan/{id}/update-jumlah', [PengajuanController::class, 'updateJumlah'])->name('pengajuan.update-jumlah');
+
+    // Aksi PER-ITEM (Setujui / Tolak per baris alat & bahan)
+    Route::post('/pengajuan/alat/{id}/setujui',  [PengajuanController::class, 'setujuiItemAlat'])->name('pengajuan.alat.setujui');
+    Route::post('/pengajuan/alat/{id}/tolak',    [PengajuanController::class, 'tolakItemAlat'])->name('pengajuan.alat.tolak');
+    Route::post('/pengajuan/bahan/{id}/setujui', [PengajuanController::class, 'setujuiItemBahan'])->name('pengajuan.bahan.setujui');
+    Route::post('/pengajuan/bahan/{id}/tolak',   [PengajuanController::class, 'tolakItemBahan'])->name('pengajuan.bahan.tolak');
+
+    // Aksi usulan perubahan & pengembalian
+    Route::post('/pengajuan/proses-usulan',     [PengajuanController::class, 'prosesUsulan'])->name('pengajuan.proses-usulan');
+    Route::post('/pengajuan/alat/{id}/kembali', [PengajuanController::class, 'terimaKembali'])->name('pengajuan.alat.kembali');
+
+    // ===== TRANSAKSI: KELOLA INVOICE (READ ONLY) =====
+    Route::get('/invoice', [InvoiceController::class, 'indexAdmin'])->name('invoice.index');
+    Route::get('/invoice/{id}/detail', [InvoiceController::class, 'showAdmin'])->name('invoice.show');
+
+        // ===== TRANSAKSI: ALAT RUSAK & GANTI RUGI =====
+    Route::get('/alat-rusak', [AlatRusakController::class, 'index'])->name('alat-rusak');
+    Route::post('/alat-rusak/{id}/ganti', [AlatRusakController::class, 'ganti'])->name('alat-rusak.ganti');
+
+    // ===== LAPORAN =====
+    Route::get('/laporan/alat', [LaporanAlatController::class, 'index'])->name('laporan.alat');
+    Route::get('/laporan/alat/export', [LaporanAlatController::class, 'export'])->name('laporan.alat.export');
+
+    Route::get('/laporan/bahan', [LaporanBahanController::class, 'index'])->name('laporan.bahan');
+    Route::get('/laporan/bahan/export', [LaporanBahanController::class, 'export'])->name('laporan.bahan.export');
+});

@@ -2,262 +2,477 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Peminjaman;
-use App\Models\Pemakaian;
 use App\Models\Alat;
-use App\Models\Bahan;
-use App\Models\Mahasiswa;
+use App\Models\Invoice;
+use App\Models\Pemakaian;
+use App\Models\Peminjaman;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PengajuanController extends Controller
 {
-    // ==========================================================
-    // HALAMAN UTAMA
-    // ==========================================================
+    /** Filter tab Alat -> status peminjaman yang ditampilkan. */
+    private const FILTER_ALAT = [
+        'menunggu' => ['menunggu'],
+        'dipinjam' => ['dipinjam', 'sebagian'],
+        'selesai'  => ['dikembalikan', 'ditolak'],
+    ];
 
+    // ==========================================================
+    // 1. HALAMAN UTAMA (LIST PENGAJUAN)
+    // ==========================================================
     public function index(Request $request)
     {
         $title  = 'Pengajuan Masuk';
         $tab    = $request->get('tab', 'alat');
         $filter = $request->get('filter', 'semua');
+        $search = $request->get('search');
 
-        if ($tab === 'bahan') {
-            $query = Pemakaian::with(['mahasiswa.user', 'bahan'])->latest();
+        $query = $tab === 'bahan'
+            ? $this->queryBahan($filter)
+            : $this->queryAlat($filter);
 
-            if ($filter === 'menunggu') {
-                $query->where('status', 'menunggu');
-            } elseif ($filter === 'diserahkan') {
-                $query->where('status', 'diserahkan');
-            } elseif ($filter === 'selesai') {
-                $query->whereIn('status', ['diserahkan', 'ditolak']);
-            }
-
-            $data = $query->get();
-        } else {
-            $query = Peminjaman::with(['mahasiswa.user', 'alat'])->latest();
-
-            if ($filter === 'menunggu') {
-                $query->where('status', 'menunggu');
-            } elseif ($filter === 'dipinjam') {
-                $query->whereIn('status', ['dipinjam', 'sebagian']);
-            } elseif ($filter === 'selesai') {
-                $query->whereIn('status', ['dikembalikan', 'ditolak']);
-            }
-
-            $data = $query->get();
+        if ($search) {
+            $this->terapkanPencarian($query, (string) $search);
         }
 
-        return view('components.admin.pengajuan.index', compact('title', 'tab', 'filter', 'data'));
+        $data = $query->paginate(10)->withQueryString();
+
+        return view('components.admin.pengajuan.index', compact('title', 'tab', 'filter', 'data', 'search'));
     }
 
-    // ==========================================================
-    // FORM INPUT MANUAL
-    // ==========================================================
-
-    public function createAlat()
+    private function queryAlat(string $filter): Builder
     {
-        $title      = 'Buat Peminjaman Alat';
-        $mahasiswas = Mahasiswa::with('user')->get();
-        $alats      = Alat::where('stok', '>', 0)->orderBy('nama_alat')->get();
+        $query = Peminjaman::with(['peminjam', 'praktikum', 'alat', 'invoice'])->latest();
 
-        return view('components.admin.pengajuan.create-alat', compact('title', 'mahasiswas', 'alats'));
-    }
-
-    public function createBahan()
-    {
-        $title      = 'Buat Pemakaian Bahan';
-        $mahasiswas = Mahasiswa::with('user')->get();
-        $bahans     = Bahan::where('stok', '>', 0)->orderBy('nama_bahan')->get();
-
-        return view('components.admin.pengajuan.create-bahan', compact('title', 'mahasiswas', 'bahans'));
-    }
-
-    // ==========================================================
-    // PEMINJAMAN ALAT
-    // ==========================================================
-
-    public function storeAlat(Request $request)
-    {
-        $alat = Alat::findOrFail($request->alat_id);
-
-        if ($alat->stok < $request->jumlah) {
-            return back()->with('error', "Stok {$alat->nama_alat} tidak cukup. Tersedia: {$alat->stok}");
+        if (isset(self::FILTER_ALAT[$filter])) {
+            $query->whereIn('status', self::FILTER_ALAT[$filter]);
         }
 
-        DB::transaction(function () use ($request, $alat) {
-            Peminjaman::create([
-                'mahasiswa_id'   => $request->mahasiswa_id,
-                'alat_id'        => $request->alat_id,
-                'tanggal_pinjam' => $request->tanggal_pinjam,
-                'jumlah'         => $request->jumlah,
-                'jumlah_kembali' => 0,
-                'praktikum'      => $request->praktikum,
-                'status'         => 'dipinjam',
-                'keterangan'     => $request->keterangan,
-            ]);
+        return $query;
+    }
 
-            $alat->decrement('stok', $request->jumlah);
+    private function queryBahan(string $filter): Builder
+    {
+        $query = Pemakaian::with(['peminjam', 'praktikum', 'bahan', 'invoice'])->latest();
+
+        match ($filter) {
+            'menunggu'   => $query->where('status', 'menunggu'),
+
+            'diserahkan' => $query->where('status', 'diserahkan')
+                ->whereDoesntHave('invoice', fn($qi) => $qi->where('status', 'selesai')),
+
+            'selesai'    => $query->where(function ($q) {
+                $q->where('status', 'ditolak')
+                    ->orWhere(fn($q2) => $q2->where('status', 'diserahkan')
+                        ->whereHas('invoice', fn($qi) => $qi->where('status', 'selesai')));
+            }),
+
+            default      => null,
+        };
+
+        return $query;
+    }
+
+    private function terapkanPencarian(Builder $query, string $search): void
+    {
+        $like = '%' . $search . '%';
+
+        $query->where(function ($q) use ($like) {
+            $q->whereHas('peminjam', fn($qp) => $qp->where('nama', 'like', $like))
+                ->orWhereHas('praktikum', fn($qr) => $qr->where('nama', 'like', $like))
+                ->orWhereHas('invoice', fn($qi) => $qi->where('kode_invoice', 'like', $like));
         });
-
-        return redirect()->route('admin.pengajuan', ['tab' => 'alat'])
-            ->with('success', 'Peminjaman alat berhasil dicatat.');
     }
 
-    public function serahkanAlat($id)
+    // ==========================================================
+    // NOTIFIKASI PENGAJUAN BARU
+    // ==========================================================
+    public function checkNotifications(Request $request)
     {
-        $peminjaman = Peminjaman::findOrFail($id);
+        $latestId = (int) Invoice::max('id');
+        $pending  = Invoice::where('status', 'menunggu')->count();
+        $items    = [];
+        $lastId   = $latestId;
 
-        if (!$peminjaman->isMenunggu()) {
-            return back()->with('error', 'Pengajuan ini sudah diproses.');
+        if ($request->filled('after_id')) {
+            $invoices = Invoice::with('peminjam:id,nama')
+                ->withCount(['peminjamanAlat', 'pemakaianBahan'])
+                ->where('status', 'menunggu')
+                ->where('id', '>', (int) $request->query('after_id'))
+                ->orderBy('id')
+                ->limit(10)
+                ->get();
+
+            $items = $invoices->map(fn($inv) => [
+                'id'   => $inv->id,
+                'nama' => $inv->peminjam->nama ?? '-',
+                'tipe' => $this->labelTipe($inv),
+            ])->all();
+
+            if ($invoices->isNotEmpty()) {
+                $lastId = (int) $invoices->max('id');
+            }
         }
 
-        $alat = Alat::findOrFail($peminjaman->alat_id);
-
-        if ($alat->stok < $peminjaman->jumlah) {
-            return back()->with('error', "Stok {$alat->nama_alat} tidak cukup. Tersedia: {$alat->stok}");
-        }
-
-        DB::transaction(function () use ($peminjaman, $alat) {
-            $alat->decrement('stok', $peminjaman->jumlah);
-            $peminjaman->update(['status' => 'dipinjam']);
-        });
-
-        return back()->with('success', 'Alat berhasil diserahkan.');
+        return response()->json([
+            'latest_id' => $lastId,
+            'pending'   => $pending,
+            'items'     => $items,
+        ]);
     }
 
-    public function tolakAlat(Request $request, $id)
+    private function labelTipe(Invoice $invoice): string
     {
-        $peminjaman = Peminjaman::findOrFail($id);
+        return match (true) {
+            $invoice->peminjaman_alat_count > 0 && $invoice->pemakaian_bahan_count > 0 => 'Alat + Bahan',
+            $invoice->peminjaman_alat_count > 0 => 'Alat',
+            default => 'Bahan',
+        };
+    }
 
-        if (!$peminjaman->isMenunggu()) {
-            return back()->with('error', 'Pengajuan ini sudah diproses.');
-        }
-
-        $peminjaman->update([
-            'status'     => 'ditolak',
-            'keterangan' => $request->keterangan ?? 'Ditolak oleh admin',
+    // ==========================================================
+    // 2. AKSI EDIT JUMLAH (ADMIN)
+    // ==========================================================
+    public function updateJumlah(Request $request, $id)
+    {
+        $request->validate([
+            'alat'           => 'nullable|array',
+            'alat.*.id'      => 'required|exists:peminjaman_alat,id',
+            'alat.*.jumlah'  => 'required|integer|min:1',
+            'bahan'          => 'nullable|array',
+            'bahan.*.id'     => 'required|exists:pemakaian_bahan,id',
+            'bahan.*.jumlah' => 'required|numeric|min:0',
         ]);
 
-        return back()->with('success', 'Pengajuan berhasil ditolak.');
+        DB::beginTransaction();
+        try {
+            $diperbarui = 0;
+
+            foreach ($request->input('alat') ?? [] as $item) {
+                $peminjaman = Peminjaman::findOrFail($item['id']);
+                if ($peminjaman->isMenunggu()) {
+                    $peminjaman->update(['jumlah' => $item['jumlah']]);
+                    $diperbarui++;
+                }
+            }
+
+            foreach ($request->input('bahan') ?? [] as $item) {
+                $pemakaian = Pemakaian::with(['bahan', 'invoice'])->findOrFail($item['id']);
+                $baru      = round((float) $item['jumlah'], 4);
+
+                if ($pemakaian->isMenunggu()) {
+                    // Belum disetujui: stok belum terpotong, cukup ubah jumlahnya
+                    $pemakaian->update(['jumlah' => $baru]);
+                    $diperbarui++;
+                    continue;
+                }
+
+                if ($pemakaian->isDitolak()) {
+                    throw new \Exception("Bahan {$pemakaian->bahan->nama_bahan} sudah ditolak, jumlahnya tidak bisa diubah.");
+                }
+
+                // Sudah diserahkan: boleh dikoreksi selama transaksi (invoice) belum selesai
+                if (in_array($pemakaian->invoice?->status, ['selesai', 'ditolak'], true)) {
+                    throw new \Exception("Transaksi {$pemakaian->invoice->kode_invoice} sudah {$pemakaian->invoice->status}, jumlah bahan tidak bisa diubah lagi.");
+                }
+
+                $lama    = round((float) $pemakaian->jumlah, 4);
+                $selisih = round($baru - $lama, 4);
+
+                // Stok sudah terpotong sebesar jumlah lama -> sesuaikan hanya selisihnya
+                if ($selisih > 0) {
+                    $pemakaian->bahan->ambilStok($selisih);   // botol dulu, baru sisa
+                } elseif ($selisih < 0) {
+                    $pemakaian->bahan->kembalikanStok(abs($selisih));
+                }
+
+                $data = ['jumlah' => $baru];
+
+                // Koreksi admin menggantikan usulan mahasiswa yang masih menunggu
+                if ($pemakaian->status_perubahan === 'menunggu') {
+                    $data['jumlah_usulan']    = null;
+                    $data['status_perubahan'] = 'disetujui';
+                }
+
+                $pemakaian->update($data);
+                $diperbarui++;
+            }
+
+            DB::commit();
+
+            if ($diperbarui === 0) {
+                return back()->with('error', 'Tidak ada jumlah yang diperbarui.');
+            }
+
+            return back()->with('success', 'Jumlah berhasil diperbarui.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui: ' . $e->getMessage());
+        }
     }
 
-    /**
-     * Terima kembali alat (support partial return)
-     */
+    // ==========================================================
+    // 3. AKSI SETUJUI / TOLAK PER-ITEM (ALAT)
+    // ==========================================================
+    public function setujuiItemAlat($id)
+    {
+        $peminjaman = Peminjaman::findOrFail($id);
+
+        if (!$peminjaman->isMenunggu()) {
+            return back()->with('error', 'Peminjaman alat ini sudah diproses.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $alat = $peminjaman->alat;
+
+            if ($alat->stok < $peminjaman->jumlah) {
+                throw new \Exception("Stok alat {$alat->nama_alat} tidak cukup. Tersedia: {$alat->stok}");
+            }
+
+            $alat->decrement('stok', $peminjaman->jumlah);
+            $peminjaman->update(['status' => 'dipinjam']);
+
+            $peminjaman->invoice?->sinkronStatus();
+
+            DB::commit();
+            return back()->with('success', "Alat \"{$alat->nama_alat}\" disetujui.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menyetujui: ' . $e->getMessage());
+        }
+    }
+
+    public function tolakItemAlat($id)
+    {
+        $peminjaman = Peminjaman::findOrFail($id);
+
+        if (!$peminjaman->isMenunggu()) {
+            return back()->with('error', 'Peminjaman alat ini sudah diproses.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $peminjaman->update(['status' => 'ditolak']);
+            $peminjaman->invoice?->sinkronStatus();
+
+            DB::commit();
+            return back()->with('success', 'Peminjaman alat ditolak.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menolak: ' . $e->getMessage());
+        }
+    }
+
+    // ==========================================================
+    // 4. AKSI SETUJUI / TOLAK PER-ITEM (BAHAN)
+    // ==========================================================
+    public function setujuiItemBahan($id)
+    {
+        $pemakaian = Pemakaian::findOrFail($id);
+
+        if (!$pemakaian->isMenunggu()) {
+            return back()->with('error', 'Pemakaian bahan ini sudah diproses.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $bahan = $pemakaian->bahan;
+
+            if ($bahan->stok < $pemakaian->jumlah_loose) {
+                throw new \Exception("Stok sisa botol {$bahan->nama_bahan} tidak cukup. Tersedia: {$bahan->stok} {$bahan->satuan}");
+            }
+
+            if ($bahan->stok_botol < $pemakaian->jumlah_botol) {
+                throw new \Exception("Stok botol {$bahan->nama_bahan} tidak cukup. Tersedia: {$bahan->stok_botol} botol");
+            }
+
+            // Jumlah boleh 0 (dilaporkan nanti via usulan)
+            if ($pemakaian->jumlah > 0) {
+                $bahan->ambilStok($pemakaian->jumlah);
+            }
+
+            $pemakaian->update(['status' => 'diserahkan']);
+            $pemakaian->invoice?->sinkronStatus();
+
+            DB::commit();
+            return back()->with('success', "Bahan \"{$bahan->nama_bahan}\" disetujui.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menyetujui: ' . $e->getMessage());
+        }
+    }
+
+    public function tolakItemBahan($id)
+    {
+        $pemakaian = Pemakaian::findOrFail($id);
+
+        if (!$pemakaian->isMenunggu()) {
+            return back()->with('error', 'Pemakaian bahan ini sudah diproses.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $pemakaian->update(['status' => 'ditolak']);
+            $pemakaian->invoice?->sinkronStatus();
+
+            DB::commit();
+            return back()->with('success', 'Pemakaian bahan ditolak.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menolak: ' . $e->getMessage());
+        }
+    }
+
+    // ==========================================================
+    // 5. AKSI SETUJUI / TOLAK USULAN PERUBAHAN
+    // ==========================================================
+    public function prosesUsulan(Request $request)
+    {
+        $invoice = Invoice::findOrFail($request->invoice_id);
+
+        DB::beginTransaction();
+        try {
+            if ($request->action === 'setujui') {
+                if ($request->filled('approve_alat_id')) {
+                    $this->setujuiUsulanAlat($request->approve_alat_id);
+                }
+                if ($request->filled('approve_bahan_id')) {
+                    $this->setujuiUsulanBahan($request->approve_bahan_id);
+                }
+                $pesan = 'Usulan disetujui.';
+            } else {
+                if ($request->filled('reject_alat_id')) {
+                    Peminjaman::findOrFail($request->reject_alat_id)
+                        ->update(['jumlah_usulan' => null, 'status_perubahan' => 'ditolak']);
+                }
+                if ($request->filled('reject_bahan_id')) {
+                    Pemakaian::findOrFail($request->reject_bahan_id)
+                        ->update(['jumlah_usulan' => null, 'status_perubahan' => 'ditolak']);
+                }
+                $pesan = 'Usulan ditolak.';
+            }
+
+            $invoice->sinkronStatus();
+
+            DB::commit();
+            return back()->with('success', $pesan);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal: ' . $e->getMessage());
+        }
+    }
+
+    private function setujuiUsulanAlat($id): void
+    {
+        $peminjaman = Peminjaman::findOrFail($id);
+
+        if (is_null($peminjaman->jumlah_usulan)) {
+            return;
+        }
+
+        $selisih = $peminjaman->jumlah_usulan - $peminjaman->jumlah;
+
+        if (in_array($peminjaman->status, ['menunggu', 'dipinjam'])) {
+            $alat = $peminjaman->alat;
+            $selisih > 0
+                ? $alat->decrement('stok', $selisih)
+                : $alat->increment('stok', abs($selisih));
+        }
+
+        $dataUpdate = [
+            'jumlah'           => $peminjaman->jumlah_usulan,
+            'jumlah_usulan'    => null,
+            'status_perubahan' => 'disetujui',
+        ];
+
+        if ($peminjaman->status === 'dikembalikan') {
+            $dataUpdate['jumlah_kembali'] = $peminjaman->jumlah_usulan;
+        }
+
+        $peminjaman->update($dataUpdate);
+    }
+
+    private function setujuiUsulanBahan($id): void
+    {
+        $pemakaian = Pemakaian::findOrFail($id);
+
+        if (is_null($pemakaian->jumlah_usulan)) {
+            return;
+        }
+
+        $selisih = round((float) $pemakaian->jumlah_usulan - (float) $pemakaian->jumlah, 4);
+
+        if ($pemakaian->status !== 'ditolak') {
+            $bahan = $pemakaian->bahan;
+
+            if ($selisih > 0) {
+                $bahan->ambilStok($selisih);
+            } elseif ($selisih < 0) {
+                $bahan->kembalikanStok(abs($selisih));
+            }
+        }
+
+        $pemakaian->update([
+            'jumlah'           => $pemakaian->jumlah_usulan,
+            'jumlah_usulan'    => null,
+            'status_perubahan' => 'disetujui',
+        ]);
+    }
+
+    // ==========================================================
+    // 6. AKSI PENGEMBALIAN ALAT
+    // ==========================================================
     public function terimaKembali(Request $request, $id)
     {
+        $request->validate([
+            'kondisi_kembali' => 'required|in:baik,rusak',
+            'keterangan'      => 'nullable|string',
+        ]);
+
         $peminjaman = Peminjaman::findOrFail($id);
 
         if ($peminjaman->isSelesai()) {
-            return back()->with('error', 'Peminjaman ini sudah selesai.');
+            return back()->with('error', 'Sudah selesai.');
         }
 
-        $sisa = $peminjaman->sisaBelumKembali();
+        $sisa          = $peminjaman->sisaBelumKembali();
         $jumlahKembali = (int) $request->input('jumlah_kembali', $sisa);
 
         if ($jumlahKembali < 1 || $jumlahKembali > $sisa) {
-            return back()->with('error', "Jumlah kembali harus antara 1 sampai {$sisa}.");
+            return back()->with('error', 'Jumlah tidak valid.');
         }
 
         DB::transaction(function () use ($request, $peminjaman, $jumlahKembali) {
-            // Kembalikan stok (kecuali kondisi hilang)
-            if ($request->kondisi_kembali !== 'hilang') {
-                Alat::where('id', $peminjaman->alat_id)
-                    ->increment('stok', $jumlahKembali);
+            if ($request->kondisi_kembali === 'baik') {
+                Alat::where('id', $peminjaman->alat_id)->increment('stok', $jumlahKembali);
+            } else {
+                // Rusak: stok TIDAK bertambah, dicatat sebagai tanggungan peminjam
+                // sampai diganti (lihat AlatRusakController@ganti).
+                $peminjaman->jumlah_rusak += $jumlahKembali;
             }
 
             $peminjaman->jumlah_kembali += $jumlahKembali;
 
-            if ($peminjaman->sudahKembaliSemua()) {
-                $peminjaman->status = 'dikembalikan';
+            $semuaKembali       = $peminjaman->sudahKembaliSemua();
+            $peminjaman->status = $semuaKembali ? 'dikembalikan' : 'sebagian';
+            if ($semuaKembali) {
                 $peminjaman->tanggal_kembali = now();
-            } else {
-                $peminjaman->status = 'sebagian';
             }
 
-            if ($request->kondisi_kembali) {
-                $peminjaman->kondisi_kembali = $request->kondisi_kembali;
-            }
+            // Kondisi mengikuti sisa yang belum diganti: masih ada rusak -> 'rusak', kalau tidak -> 'baik'
+            $peminjaman->kondisi_kembali = $peminjaman->adaRusakBelumDiganti() ? 'rusak' : 'baik';
             if ($request->keterangan) {
                 $peminjaman->keterangan = $request->keterangan;
             }
 
             $peminjaman->save();
+
+            $peminjaman->invoice?->sinkronStatus();
         });
 
-        $pesan = $peminjaman->sudahKembaliSemua()
-            ? 'Semua alat berhasil dikembalikan.'
-            : "Alat dikembalikan sebagian ({$jumlahKembali}).";
-
-        return back()->with('success', $pesan);
-    }
-
-    // ==========================================================
-    // PEMAKAIAN BAHAN
-    // ==========================================================
-
-    public function storeBahan(Request $request)
-    {
-        $bahan = Bahan::findOrFail($request->bahan_id);
-
-        if ($bahan->stok < $request->jumlah) {
-            return back()->with('error', "Stok {$bahan->nama_bahan} tidak cukup. Tersedia: {$bahan->stok} {$bahan->satuan}");
-        }
-
-        DB::transaction(function () use ($request, $bahan) {
-            Pemakaian::create([
-                'mahasiswa_id'  => $request->mahasiswa_id,
-                'bahan_id'      => $request->bahan_id,
-                'tanggal_pakai' => $request->tanggal_pakai,
-                'praktikum'     => $request->praktikum,
-                'jumlah'        => $request->jumlah,
-                'status'        => 'diserahkan',
-                'keterangan'    => $request->keterangan,
-            ]);
-
-            $bahan->decrement('stok', $request->jumlah);
-        });
-
-        return redirect()->route('admin.pengajuan', ['tab' => 'bahan'])
-            ->with('success', 'Pemakaian bahan berhasil dicatat.');
-    }
-
-    public function serahkanBahan($id)
-    {
-        $pemakaian = Pemakaian::findOrFail($id);
-
-        if (!$pemakaian->isMenunggu()) {
-            return back()->with('error', 'Pengajuan ini sudah diproses.');
-        }
-
-        $bahan = Bahan::findOrFail($pemakaian->bahan_id);
-
-        if ($bahan->stok < $pemakaian->jumlah) {
-            return back()->with('error', "Stok {$bahan->nama_bahan} tidak cukup. Tersedia: {$bahan->stok} {$bahan->satuan}");
-        }
-
-        DB::transaction(function () use ($pemakaian, $bahan) {
-            $bahan->decrement('stok', $pemakaian->jumlah);
-            $pemakaian->update(['status' => 'diserahkan']);
-        });
-
-        return back()->with('success', 'Bahan berhasil diserahkan.');
-    }
-
-    public function tolakBahan(Request $request, $id)
-    {
-        $pemakaian = Pemakaian::findOrFail($id);
-
-        if (!$pemakaian->isMenunggu()) {
-            return back()->with('error', 'Pengajuan ini sudah diproses.');
-        }
-
-        $pemakaian->update([
-            'status'     => 'ditolak',
-            'keterangan' => $request->keterangan ?? 'Ditolak oleh admin',
-        ]);
-
-        return back()->with('success', 'Pengajuan berhasil ditolak.');
+        return back()->with('success', 'Alat berhasil dikembalikan.');
     }
 }
