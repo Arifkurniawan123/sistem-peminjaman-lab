@@ -12,7 +12,7 @@ class PeminjamValidation
             'nama'           => ['required', 'string', 'max:255'],
             'tipe'           => ['required', 'in:mahasiswa,dosen,peneliti'],
             'identitas'      => ['required', 'string', 'max:50', 'unique:peminjam,identitas'],
-            'prodi_instansi' => ['nullable', 'string', 'max:255'],
+            'prodi_instansi' => ['required', 'string', 'max:255'],
             'no_hp'          => ['nullable', 'string', 'max:20'],
             'praktikum_id'   => ['required', 'exists:praktikum,id'], 
         ];
@@ -24,7 +24,7 @@ class PeminjamValidation
             'nama'           => ['required', 'string', 'max:255'],
             'tipe'           => ['required', 'in:mahasiswa,dosen,peneliti'],
             'identitas'      => ['required', 'string', 'max:50', Rule::unique('peminjam', 'identitas')->ignore(request()->route('id'))],
-            'prodi_instansi' => ['nullable', 'string', 'max:255'],
+            'prodi_instansi' => ['required', 'string', 'max:255'],
             'no_hp'          => ['nullable', 'string', 'max:20'],
             'praktikum_id'   => ['required', 'exists:praktikum,id'],
         ];
@@ -35,10 +35,11 @@ class PeminjamValidation
         return [
             'nama.required'           => 'Nama peminjam wajib diisi.',
             'tipe.required'           => 'Tipe peminjam wajib dipilih.',
-            'identitas.required'      => 'NIM / NIP / ID wajib diisi.',
-            'identitas.unique'        => 'NIM / NIP ini sudah terdaftar di sistem.',
+            'identitas.required'      => 'NIM wajib diisi.',
+            'identitas.unique'        => 'NIM ini sudah terdaftar di sistem.',
             'praktikum_id.required'   => 'Praktikum wajib dipilih.',
             'praktikum_id.exists'     => 'Praktikum yang dipilih tidak valid.',
+            'prodi_instansi.required' => 'Prodi / Institusi wajib diisi.',
         ];
     }
 }

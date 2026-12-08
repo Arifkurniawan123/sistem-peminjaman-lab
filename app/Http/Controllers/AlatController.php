@@ -18,9 +18,9 @@ class AlatController extends Controller
 
         $alats = Alat::with('ukuran')
             ->when($search, function ($query, $search) {
-                return $query->where('nama_alat', 'like', '%' . $search . '%');
+                return $query->whereLike('nama_alat',  '%' . $search . '%');
             })
-            ->orderBy('nama_alat', 'asc') 
+            ->orderBy('nama_alat', 'asc')
             ->paginate(10)
             ->withQueryString();
 

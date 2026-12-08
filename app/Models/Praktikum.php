@@ -11,8 +11,7 @@ class Praktikum extends Model
 
     // Kolom yang boleh diisi massal
     protected $fillable = [
-        'nama',
-        'keterangan'
+        'nama'
     ];
 
     // ===== RELASI =====
@@ -33,8 +32,7 @@ class Praktikum extends Model
     public function scopeCari($query, $keyword)
     {
         return $query->where(function ($q) use ($keyword) {
-            $q->where('nama', 'like', "%{$keyword}%")
-              ->orWhere('keterangan', 'like', "%{$keyword}%");
+            $q->where('nama', 'like', "%{$keyword}%");
         });
     }
 }

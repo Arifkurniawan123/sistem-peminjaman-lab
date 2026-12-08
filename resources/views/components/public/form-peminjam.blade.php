@@ -1,6 +1,6 @@
 <x-public.layout :title="$title">
     <div class="max-w-3xl mx-auto p-4 lg:p-6">
-        {{-- GLOBAL ERROR --}}
+        {{-- GLOBAL ERROR (Notifikasi Teks Biasa) --}}
         @if ($errors->any())
             <div class="mb-4 rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-300 dark:border-red-800 p-3">
                 <ul class="list-disc list-inside text-sm space-y-1">
@@ -167,7 +167,8 @@
                             </div>
 
                             <div class="w-24">
-                                <input type="number" :name="`items_alat[${i}][jumlah]`" min="1" value="1" placeholder="Jumlah"
+                                {{-- ⬅️ PERUBAHAN DI SINI: Tambahkan :max="row.stok || 1" --}}
+                                <input type="number" :name="`items_alat[${i}][jumlah]`" min="1" :max="row.stok || 1" value="1" placeholder="Jumlah"
                                        class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900 rounded-lg px-3 py-2 text-sm
                                               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
                                 <div class="text-[10px] text-zinc-400 text-center mt-1">max: <span x-text="row.stok || 0"></span></div>

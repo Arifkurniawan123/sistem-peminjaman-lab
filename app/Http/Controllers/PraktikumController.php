@@ -14,9 +14,10 @@ class PraktikumController extends Controller
         $search = $request->input('search');
 
         $praktikums = Praktikum::when($search, function ($query, $search) {
-                return $query->where('nama', 'like', '%' . $search . '%');
+                // Gunakan whereRaw LOWER agar case-insensitive (MySQL & PostgreSQL)
+                return $query->whereRaw('LOWER(nama) LIKE ?', ['%' . strtolower($search) . '%']);
             })
-            ->orderBy('nama', 'asc') // <-- Urut Abjad A-Z
+            ->orderBy('nama', 'asc')
             ->paginate(10)
             ->withQueryString();
 

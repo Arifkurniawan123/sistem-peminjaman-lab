@@ -35,6 +35,7 @@ class FormPeminjamanController extends Controller
     {
         // ==========================================================
         // 1. VALIDASI FORM
+        // (Sekarang mencakup validasi stok alat secara real-time)
         // ==========================================================
         $validated = $request->validate(
             FormPeminjamanValidation::store(),
@@ -80,8 +81,7 @@ class FormPeminjamanController extends Controller
                     'tipe'           => $request->tipe,
                     'prodi_instansi' => $request->prodi_instansi,
                     'no_hp'          => $request->no_hp,
-                    'praktikum_id'   => $request->praktikum_id, // ⬅️ TAMBAHKAN INI
-                    // 'nama' TIDAK di-update — sudah dipastikan sama lewat validasi di atas
+                    'praktikum_id'   => $request->praktikum_id,
                 ]);
             } else {
                 $peminjam = Peminjam::create([
@@ -90,7 +90,7 @@ class FormPeminjamanController extends Controller
                     'tipe'           => $request->tipe,
                     'prodi_instansi' => $request->prodi_instansi,
                     'no_hp'          => $request->no_hp,
-                    'praktikum_id'   => $request->praktikum_id, // ⬅️ TAMBAHKAN INI JUGA
+                    'praktikum_id'   => $request->praktikum_id,
                 ]);
             }
 
@@ -113,6 +113,7 @@ class FormPeminjamanController extends Controller
                     $alat   = Alat::findOrFail($item['alat_id']);
                     $jumlah = (int) $item['jumlah'];
 
+                    // Lapis pertahanan kedua (jika validasi form di-bypass)
                     if ($alat->stok < $jumlah) {
                         throw new \Exception("Stok alat \"{$alat->nama_alat}\" tidak cukup. Tersedia: {$alat->stok}, diminta: {$jumlah}.");
                     }

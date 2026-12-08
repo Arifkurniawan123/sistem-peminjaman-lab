@@ -46,7 +46,6 @@
                             <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $b->merk ?? '-' }}</td>
                             <td class="px-4 py-3">
                                 @php
-                                    // Total stok = (botol x isi/botol) + sisa. Kalau botol 0, otomatis = sisa saja.
                                     $tampilStok = $b->total_stok;
                                 @endphp
 

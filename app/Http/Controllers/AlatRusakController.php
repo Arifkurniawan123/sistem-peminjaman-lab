@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Alat;
 use App\Models\Peminjaman;
+use App\Validations\AlatRusakValidation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -62,10 +63,11 @@ class AlatRusakController extends Controller
      */
     public function ganti(Request $request, $id)
     {
-        $data = $request->validate([
-            'jumlah_diganti' => 'required|integer|min:1',
-            'catatan'        => 'nullable|string|max:255',
-        ]);
+        // ⬅️ Pakai AlatRusakValidation
+        $data = $request->validate(
+            AlatRusakValidation::ganti(),
+            AlatRusakValidation::messages()
+        );
 
         $jumlah = (int) $data['jumlah_diganti'];
 
@@ -81,7 +83,7 @@ class AlatRusakController extends Controller
                 }
 
                 if ($jumlah > $belum) {
-                    throw new \DomainException("Jumlah melebihi alat yang belum diganti (sisa {$belum}).");
+                    throw new \DomainException("Jumlah ganti rugi ({$jumlah}) melebihi sisa alat yang belum diganti ({$belum}).");
                 }
 
                 // Masuk ke stok alat
@@ -103,9 +105,24 @@ class AlatRusakController extends Controller
                 return "{$jumlah} unit {$nama} dari {$siapa} ditandai sudah diganti dan masuk kembali ke stok.";
             });
         } catch (\DomainException $e) {
+            // Menangkap error stok/logika bisnis (misal: lebih dari sisa)
             return back()->with('error', $e->getMessage());
         }
 
         return back()->with('success', $pesan);
+    }
+
+    public function updatePerusak(Request $request, $id)
+    {
+        // ⬅️ Pakai AlatRusakValidation
+        $data = $request->validate(
+            AlatRusakValidation::updatePerusak(),
+            AlatRusakValidation::messages()
+        );
+
+        $peminjaman = Peminjaman::findOrFail($id);
+        $peminjaman->update(['perusak' => $data['perusak']]);
+
+        return back()->with('success', 'Nama perusak berhasil diperbarui.');
     }
 }

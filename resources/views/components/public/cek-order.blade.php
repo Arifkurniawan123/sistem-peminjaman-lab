@@ -1,7 +1,7 @@
 <x-public.layout :title="$title">
     <div class="max-w-3xl mx-auto p-6 relative">
 
-        {{-- TOAST NOTIFIKASI MELAYANG --}}
+        {{-- TOAST NOTIFIKASI MELAYANG (SUKSES/ERROR DARI SESSION) --}}
         @if (session('success') || session('error'))
             <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 4000)" x-transition
                  class="fixed top-5 right-5 z-50 flex items-center p-4 w-full max-w-sm rounded-lg shadow-lg border
@@ -16,6 +16,18 @@
         <div class="text-center mb-8">
             <h1 class="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Cek Status Peminjaman</h1>
         </div>
+
+        {{-- GLOBAL ERROR VALIDASI (TAMBAHAN BARU) --}}
+        @if ($errors->any())
+            <div class="mb-6 rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-300 dark:border-red-800 p-4">
+                <p class="font-semibold text-sm mb-1">Terjadi kesalahan:</p>
+                <ul class="list-disc list-inside text-sm space-y-1">
+                    @foreach ($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         <form method="GET" action="{{ route('peminjam.cek-order') }}" class="mb-8 flex gap-2 max-w-xl mx-auto">
             <input type="text" name="kode_invoice" value="{{ request('kode_invoice') }}" placeholder="Contoh: INV-20261102-ABCD" required
@@ -92,7 +104,6 @@
                                     <div class="flex items-center gap-2 mt-2">
                                         <input type="hidden" name="bahan[{{ $index }}][id]" value="{{ $item->id }}">
                                         <label class="text-sm text-zinc-600 dark:text-zinc-400">Jumlah Pakai:</label>
-                                        {{-- ⬅️ Tambah step="any" dan floatval --}}
                                         <input type="number" step="any" name="bahan[{{ $index }}][jumlah]" 
                                                value="{{ floatval($item->jumlah_usulan ?? $item->jumlah) }}" 
                                                min="{{ floatval($item->jumlah) }}" 
@@ -106,7 +117,7 @@
                             @endforeach
                         </div>
                         
-                        {{-- ⬅️ TOMBOL USULAN DIPINDAH KE DALAM SINI (Hanya muncul jika ada Bahan) --}}
+                        {{-- TOMBOL USULAN --}}
                         @unless ($terkunci)
                         <div class="p-6 border-t border-zinc-200 dark:border-zinc-700">
                             <button type="submit" class="w-full bg-blue-600 text-white rounded-lg py-3 font-medium hover:bg-blue-700 transition-colors">

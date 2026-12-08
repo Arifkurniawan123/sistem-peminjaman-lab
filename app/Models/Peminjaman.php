@@ -21,6 +21,7 @@ class Peminjaman extends Model
         'jumlah_diganti',
         'status',
         'kondisi_kembali',
+        'perusak',
         'keterangan',
         'jumlah_usulan',
         'status_perubahan' 

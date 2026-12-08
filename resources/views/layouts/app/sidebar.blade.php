@@ -17,8 +17,6 @@
         </flux:sidebar.header>
 
         <flux:sidebar.nav>
-            {{-- ⬅️ BLOK MENU "TANDA TANGAN" DIHAPUS DARI SINI --}}
-
             {{-- DASHBOARD --}}
             <flux:sidebar.group :heading="__('Dashboard')" class="grid">
                 <flux:sidebar.item icon="home" :href="route('admin.dashboard')"
@@ -30,7 +28,7 @@
             {{-- MASTER DATA --}}
             <flux:sidebar.group :heading="__('Master Data')" class="grid">
                 <flux:sidebar.item icon="cube" :href="route('admin.alat')"
-                    :current="request()->routeIs('admin.alat*')" wire:navigate>
+                    :current="request()->routeIs('admin.alat', 'admin.alat.*')" wire:navigate>
                     Alat
                 </flux:sidebar.item>
                 <flux:sidebar.item icon="beaker" :href="route('admin.bahan')"
@@ -69,31 +67,26 @@
 
             {{-- TRANSAKSI --}}
             <flux:sidebar.group :heading="__('Transaksi')" class="grid">
-                {{-- 1. Pengajuan Masuk --}}
                 <flux:sidebar.item icon="inbox-arrow-down" :href="route('admin.pengajuan')"
                     :current="request()->routeIs('admin.pengajuan*')" wire:navigate>
                     Pengajuan Masuk
                 </flux:sidebar.item>
 
-                {{-- 1b. Alat Rusak & Ganti Rugi --}}
                 <flux:sidebar.item icon="exclamation-triangle" :href="route('admin.alat-rusak')"
-                    :current="request()->routeIs('admin.alat-rusak*') || request()->is('admin/alat-rusak*')" wire:navigate>
+                    :current="request()->routeIs('admin.alat-rusak*')" wire:navigate>
                     Alat Rusak
                 </flux:sidebar.item>
 
-                {{-- 2. Kelola Invoice --}}
                 <flux:sidebar.item icon="document-duplicate" :href="route('admin.invoice.index')"
                     :current="request()->routeIs('admin.invoice*')" wire:navigate>
                     Kelola Invoice
                 </flux:sidebar.item>
 
-                {{-- 3. Laporan Alat --}}
                 <flux:sidebar.item icon="document-text" :href="route('admin.laporan.alat')"
                     :current="request()->routeIs('admin.laporan.alat')" wire:navigate>
                     Laporan Alat
                 </flux:sidebar.item>
 
-                {{-- 4. Laporan Bahan --}}
                 <flux:sidebar.item icon="document-text" :href="route('admin.laporan.bahan')"
                     :current="request()->routeIs('admin.laporan.bahan')" wire:navigate>
                     Laporan Bahan
@@ -153,32 +146,46 @@
         </div>
     </flux:main>
 
-    {{-- TOAST CONTAINER --}}
+    {{-- TOAST CONTAINER (Untuk Notifikasi Polling Pengajuan Baru) --}}
     <flux:toast.group>
         <flux:toast />
     </flux:toast.group>
 
-    {{-- NOTIFIKASI SWEETALERT LAMA --}}
+    {{-- NOTIFIKASI SWEETALERT (Untuk Pengajuan Baru dari Polling) --}}
     <x-admin.notifications.toast />
 
-    {{-- SCRIPT FLUX & TOAST --}}
+    {{-- SCRIPT FLUX --}}
     @fluxScripts
 
-    @if (session('success'))
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                setTimeout(() => {
-                    if (typeof Flux !== 'undefined') {
-                        Flux.toast({
-                            variant: 'success',
-                            heading: 'Berhasil',
-                            text: @js(session('success'))
-                        });
-                    }
-                }, 300);
-            });
-        </script>
-    @endif
+    {{-- SWEETALERT UNTUK NOTIFIKASI SUKSES / ERROR DARI SESSION --}}
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            @if (session('success'))
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: @js(session('success')),
+                    showConfirmButton: false,
+                    timer: 2000,
+                    timerProgressBar: true,
+                    background: document.documentElement.classList.contains('dark') ? '#18181b' : '#ffffff',
+                    color: document.documentElement.classList.contains('dark') ? '#f4f4f5' : '#18181b',
+                });
+            @endif
+
+            @if (session('error'))
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal!',
+                    text: @js(session('error')),
+                    confirmButtonColor: '#d33',
+                    background: document.documentElement.classList.contains('dark') ? '#18181b' : '#ffffff',
+                    color: document.documentElement.classList.contains('dark') ? '#f4f4f5' : '#18181b',
+                });
+            @endif
+        });
+    </script>
 
 </body>
 

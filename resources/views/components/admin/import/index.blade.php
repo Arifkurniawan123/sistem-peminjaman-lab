@@ -17,17 +17,6 @@
             </div>
         </div>
 
-        {{-- NOTIFIKASI --}}
-        @if (session('success'))
-            <div class="mb-4 p-4 rounded-lg bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800 text-sm">
-                {{ session('success') }}
-            </div>
-        @endif
-        @if (session('error'))
-            <div class="mb-4 p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 text-sm">
-                {{ session('error') }}
-            </div>
-        @endif
 
         @if (!$preview)
             {{-- KONDISI 1: FORM UPLOAD --}}
@@ -122,7 +111,7 @@
                     </div>
                 @endif
 
-                {{-- Tabel Preview --}}
+                {{-- Tabel Preview (TANPA BATASAN) --}}
                 @if (count($preview['rows']) > 0)
                     <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
                         <div class="overflow-x-auto">
@@ -148,7 +137,8 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (array_slice($preview['rows'], 0, 50) as $index => $row)
+                                    {{-- TAMPILKAN SEMUA DATA --}}
+                                    @foreach ($preview['rows'] as $index => $row)
                                         <tr class="border-b border-zinc-100 dark:border-zinc-700/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                                             <td class="px-4 py-3 text-zinc-500">{{ $index + 1 }}</td>
                                             @if ($tipe === 'alat')
@@ -170,14 +160,6 @@
                                             @endif
                                         </tr>
                                     @endforeach
-                                    
-                                    @if (count($preview['rows']) > 50)
-                                        <tr class="bg-zinc-50 dark:bg-zinc-800/50">
-                                            <td colspan="{{ $tipe === 'alat' ? 6 : 8 }}" class="px-4 py-3 text-center text-xs text-zinc-500 italic">
-                                                Menampilkan 50 baris pertama. Total ada {{ count($preview['rows']) }} baris valid.
-                                            </td>
-                                        </tr>
-                                    @endif
                                 </tbody>
                             </table>
                         </div>

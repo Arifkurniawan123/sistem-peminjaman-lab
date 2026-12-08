@@ -17,20 +17,24 @@ class PeminjamController extends Controller
 
         $peminjams = Peminjam::with(['invoiceTerakhir.praktikum', 'praktikum'])
             ->when($search, function ($query, $search) {
-                return $query->where(function ($q) use ($search) {
-                    $q->where('nama', 'like', '%' . $search . '%')
-                      ->orWhereHas('invoiceTerakhir.praktikum', function ($qp) use ($search) {
-                          $qp->where('nama', 'like', '%' . $search . '%');
-                      })
-                      ->orWhereHas('praktikum', function ($qp) use ($search) {
-                          $qp->where('nama', 'like', '%' . $search . '%');
-                      });
+                $lowerSearch = strtolower($search);
+
+                return $query->where(function ($q) use ($lowerSearch) {
+                    $q->whereRaw('LOWER(nama) LIKE ?', ['%' . $lowerSearch . '%'])
+
+                        ->orWhereHas('invoiceTerakhir.praktikum', function ($qp) use ($lowerSearch) {
+                            $qp->whereRaw('LOWER(nama) LIKE ?', ['%' . $lowerSearch . '%']);
+                        })
+
+                        ->orWhereHas('praktikum', function ($qp) use ($lowerSearch) {
+                            $qp->whereRaw('LOWER(nama) LIKE ?', ['%' . $lowerSearch . '%']);
+                        });
                 });
             })
             ->when($tipe, function ($query, $tipe) {
                 return $query->where('tipe', $tipe);
             })
-            ->orderBy('nama', 'asc') // <-- Urut Abjad A-Z
+            ->orderBy('nama', 'asc')
             ->paginate(10)
             ->withQueryString();
 
@@ -66,7 +70,7 @@ class PeminjamController extends Controller
         return view('components.admin.peminjam.edit', compact('title', 'peminjam', 'praktikums'));
     }
 
-       public function update(Request $request, $id)
+    public function update(Request $request, $id)
     {
         $validated = $request->validate(
             PeminjamValidation::update(),
@@ -75,7 +79,7 @@ class PeminjamController extends Controller
 
         $peminjam = Peminjam::findOrFail($id);
         $peminjam->update($validated);
-        
+
         if ($peminjam->invoiceTerakhir) {
             $peminjam->invoiceTerakhir->update([
                 'praktikum_id' => $validated['praktikum_id']

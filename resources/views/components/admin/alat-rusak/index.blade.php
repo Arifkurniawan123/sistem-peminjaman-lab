@@ -10,25 +10,6 @@
             </p>
         </div>
 
-        {{-- NOTIFIKASI --}}
-        @if (session('success'))
-            <div class="mb-4 p-4 rounded-lg bg-green-50 text-green-700 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800 text-sm">
-                {{ session('success') }}
-            </div>
-        @endif
-        @if (session('error'))
-            <div class="mb-4 p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 text-sm">
-                {{ session('error') }}
-            </div>
-        @endif
-        @if ($errors->any())
-            <div class="mb-4 p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 text-sm">
-                @foreach ($errors->all() as $error)
-                    <div>{{ $error }}</div>
-                @endforeach
-            </div>
-        @endif
-
         {{-- RINGKASAN --}}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5">
@@ -70,7 +51,8 @@
                     <thead class="bg-zinc-50 dark:bg-zinc-900/50">
                         <tr class="border-b border-zinc-200 dark:border-zinc-700">
                             <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">No</th>
-                            <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Peminjam (yang merusak)</th>
+                            <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Peminjam</th>
+                            <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Perusak (Yang Merusak)</th>
                             <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Alat</th>
                             <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Transaksi</th>
                             <th class="px-4 py-3 text-center font-medium text-zinc-600 dark:text-zinc-400">Rusak</th>
@@ -96,6 +78,29 @@
                                     @if (!empty($p->peminjam?->no_hp))
                                         <div class="text-xs text-zinc-400">{{ $p->peminjam->no_hp }}</div>
                                     @endif
+                                </td>
+
+                                {{-- KOLOM PERUSAK --}}
+                                <td class="px-4 py-3">
+                                    <form method="POST" action="{{ route('admin.alat-rusak.update-perusak', $p->id) }}" id="form-perusak-{{ $p->id }}" class="flex flex-col gap-1">
+                                        @csrf
+                                        <div class="flex items-center gap-1">
+                                            <input type="text" name="perusak" value="{{ $p->perusak }}" placeholder="Nama Perusak"
+                                                class="w-32 border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
+                                            
+                                            {{-- TOMBOL SIMPAN PERUSAK PAKAI SWEETALERT --}}
+                                            <button type="button"
+                                                onclick="konfirmasiAksi('form-perusak-{{ $p->id }}', 'Simpan Nama Perusak?', 'Pastikan nama yang diinput sudah benar.', 'Ya, Simpan!', '#2563eb')"
+                                                class="inline-flex items-center px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+                                                Simpan
+                                            </button>
+                                        </div>
+                                        @if (empty($p->perusak))
+                                            <span class="text-xs text-red-500 italic">Belum diisi</span>
+                                        @else
+                                            <span class="text-xs text-green-600 dark:text-green-400">Tersimpan</span>
+                                        @endif
+                                    </form>
                                 </td>
 
                                 <td class="px-4 py-3">
@@ -129,15 +134,16 @@
 
                                 <td class="px-4 py-3">
                                     @if ($belum > 0)
-                                        <form method="POST" action="{{ route('admin.alat-rusak.ganti', $p->id) }}"
-                                            onsubmit="return confirm('Tandai alat ini sudah diganti? Alat akan masuk kembali ke stok.');"
-                                            class="flex flex-col gap-1 items-center">
+                                        <form method="POST" action="{{ route('admin.alat-rusak.ganti', $p->id) }}" id="form-ganti-{{ $p->id }}" class="flex flex-col gap-1 items-center">
                                             @csrf
                                             <div class="flex items-center gap-1">
                                                 <input type="number" name="jumlah_diganti" value="{{ $belum }}" min="1" max="{{ $belum }}"
                                                     title="Jumlah yang diganti (maks. {{ $belum }})"
                                                     class="w-14 border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-green-500 dark:text-zinc-100">
-                                                <button type="submit"
+                                                
+                                                {{-- TOMBOL GANTI RUGI PAKAI SWEETALERT --}}
+                                                <button type="button"
+                                                    onclick="konfirmasiAksi('form-ganti-{{ $p->id }}', 'Tandai Sudah Diganti?', 'Alat akan masuk kembali ke stok gudang.', 'Ya, Ganti!', '#16a34a')"
                                                     class="inline-flex items-center px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-medium">
                                                     Sudah Diganti
                                                 </button>
@@ -152,7 +158,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="px-4 py-12 text-center text-zinc-400">
+                                <td colspan="9" class="px-4 py-12 text-center text-zinc-400">
                                     Tidak ada data alat rusak{{ $filter === 'belum' ? ' yang belum diganti' : '' }}.
                                 </td>
                             </tr>
@@ -173,4 +179,30 @@
         </div>
 
     </flux:main>
+
+    {{-- SCRIPT SWEETALERT --}}
+    <script>
+        function konfirmasiAksi(formId, title, text, confirmButtonText, confirmColor) {
+            Swal.fire({
+                title: title,
+                text: text,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: confirmColor || '#2563eb',
+                cancelButtonColor: '#71717a',
+                confirmButtonText: confirmButtonText || 'Ya, Lanjutkan!',
+                cancelButtonText: 'Batal',
+                background: document.documentElement.classList.contains('dark') ? '#18181b' : '#ffffff',
+                color: document.documentElement.classList.contains('dark') ? '#f4f4f5' : '#18181b',
+                customClass: {
+                    popup: 'rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    document.getElementById(formId).submit();
+                }
+            });
+        }
+    </script>
+
 </x-layouts::app.sidebar>

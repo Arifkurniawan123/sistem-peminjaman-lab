@@ -32,7 +32,6 @@
                     <tr class="border-b border-zinc-200 dark:border-zinc-700">
                         <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400" style="width: 5%;">No</th>
                         <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400" style="width: 25%;">Nama Praktikum</th>
-                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400" style="width: 35%;">Keterangan / Materi</th>
                         <th class="px-4 py-3 text-center font-medium text-zinc-600 dark:text-zinc-400" style="width: 25%;">Aksi</th>
                     </tr>
                 </thead>
@@ -45,14 +44,7 @@
                             <td class="px-4 py-3 font-medium text-zinc-800 dark:text-zinc-100">
                                 {{ $p->nama }}
                             </td>
-
-                            {{-- Keterangan --}}
-                            <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                <div class="line-clamp-2" title="{{ $p->keterangan }}">
-                                    {{ $p->keterangan ?? '-' }}
-                                </div>
-                            </td>
-
+                            
                             {{-- Aksi --}}
                             <td class="px-4 py-3">
                                 <div class="flex justify-center gap-2">

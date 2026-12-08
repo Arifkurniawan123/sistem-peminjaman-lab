@@ -49,7 +49,7 @@
                 {{-- Kategori --}}
                 <div>
                     <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Kategori <span class="text-red-500">*</span>
+                        Kategori (opsional) <span class="text-red-500"></span>
                     </label>
                     <select name="kategori"
                         class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
@@ -105,7 +105,7 @@
                 {{-- Ukuran --}}
                 <div>
                     <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Ukuran
+                        Ukuran (opsional)
                     </label>
                     <select name="ukuran_id"
                         class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm

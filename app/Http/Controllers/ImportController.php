@@ -172,12 +172,9 @@ class ImportController extends Controller
             $salah = [];
             if (!$nama)   $salah[] = 'nama alat kosong';
             if (!$satuan) $salah[] = 'satuan kosong';
-
-            // Kolom alat.stok bertipe INTEGER (Postgres menolak desimal seperti 2.5)
             if ($stok === null || floor($stok) != $stok) {
                 $salah[] = 'stok harus bilangan bulat 0 atau lebih';
             }
-
             if ($nama && mb_strlen($nama) > 255) $salah[] = 'nama alat terlalu panjang (maks. 255)';
 
             if ($salah) {
@@ -212,7 +209,10 @@ class ImportController extends Controller
 
     private function validasiBahan(array $baris, string $mode): array
     {
-        $ada = Bahan::pluck('nama_bahan')->mapWithKeys(fn($n) => [$this->kunci($n) => true]);
+        // KUNCI DIUBAH: Nama Bahan + Merk
+        $ada = Bahan::get()->mapWithKeys(fn($b) => [
+            $this->kunci($b->nama_bahan, $b->merk) => true,
+        ]);
 
         $valid = $errors = $dilihat = [];
 
@@ -235,19 +235,14 @@ class ImportController extends Controller
             if (!$satuan) $salah[] = 'satuan kosong';
             if ($nama && mb_strlen($nama) > 255) $salah[] = 'nama bahan terlalu panjang (maks. 255)';
 
-            // Sisa loose: WAJIB
             if ($stok === null) $salah[] = 'sisa loose wajib diisi (angka 0 atau lebih)';
 
-            // Jumlah botol & isi per botol: BOLEH KOSONG, tapi kalau diisi harus valid
-            // Jumlah botol itu hitungan botol utuh -> harus bilangan bulat (2.5 botol tidak boleh)
             if ($mentahBotol !== null && ($stokBotol === null || floor($stokBotol) != $stokBotol)) {
                 $salah[] = 'jumlah botol harus bilangan bulat 0 atau lebih (atau kosongkan)';
             }
             if ($mentahIsi !== null && $isiPerBotol === null) {
                 $salah[] = 'isi per botol harus angka 0 atau lebih (atau kosongkan)';
             }
-
-            // Kalau ada botol, isi per botol harus ada (boleh desimal, mis. 0.5)
             if (($stokBotol ?? 0) > 0 && ($isiPerBotol ?? 0) <= 0) {
                 $salah[] = 'isi per botol wajib diisi (lebih dari 0) karena jumlah botol lebih dari 0';
             }
@@ -257,16 +252,18 @@ class ImportController extends Controller
                 continue;
             }
 
-            $kunci = $this->kunci($nama);
+            // KUNCI DUPLIKAT: Nama + Merk
+            $kunci = $this->kunci($nama, $merk);
+            $label = trim($nama . ($merk ? " ({$merk})" : ''));
 
             if (isset($dilihat[$kunci])) {
-                $errors[] = "Baris {$no}: '{$nama}' sama dengan baris {$dilihat[$kunci]} di file.";
+                $errors[] = "Baris {$no}: '{$label}' sama dengan baris {$dilihat[$kunci]} di file.";
                 continue;
             }
             $dilihat[$kunci] = $no;
 
             if ($mode === 'insert' && $ada->has($kunci)) {
-                $errors[] = "Baris {$no}: '{$nama}' sudah ada di database.";
+                $errors[] = "Baris {$no}: '{$label}' sudah ada di database.";
                 continue;
             }
 
@@ -276,7 +273,6 @@ class ImportController extends Controller
                 'satuan'        => $satuan,
                 'stok'          => $stok,
                 'stok_botol'    => (int) ($stokBotol ?? 0),
-                // Tanpa botol, isi per botol tidak bermakna -> kosongkan (konsisten dgn Bahan::ambilStok)
                 'isi_per_botol' => (int) ($stokBotol ?? 0) > 0 ? ($isiPerBotol ?? 0) : 0,
             ];
         }
@@ -292,7 +288,6 @@ class ImportController extends Controller
         foreach ($rows as $r) {
             $this->ambilAtauBuat(Satuan::class, $r['satuan'], ['tipe' => 'alat']);
 
-            // Tabel kategori tidak punya kolom "tipe"
             if (!empty($r['kategori'])) {
                 $this->ambilAtauBuat(Kategori::class, $r['kategori']);
             }
@@ -310,9 +305,8 @@ class ImportController extends Controller
                 'stok'     => $r['stok'],
             ];
 
-            // Cari tanpa peduli huruf besar/kecil (MySQL otomatis begitu, Postgres tidak)
             $alat = Alat::whereRaw('LOWER(nama_alat) = ?', [mb_strtolower($r['nama_alat'])])
-                ->where('ukuran_id', $ukuranId) // null otomatis jadi "is null"
+                ->where('ukuran_id', $ukuranId)
                 ->first();
 
             if (!$alat) {
@@ -344,7 +338,16 @@ class ImportController extends Controller
                 'isi_per_botol' => $r['isi_per_botol'],
             ];
 
-            $bahan = Bahan::whereRaw('LOWER(nama_bahan) = ?', [mb_strtolower($r['nama_bahan'])])->first();
+            // CARI BERDASARKAN NAMA + MERK (Agar upsert tidak salah update)
+            $bahan = Bahan::whereRaw('LOWER(nama_bahan) = ?', [mb_strtolower($r['nama_bahan'])])
+                ->when(!empty($r['merk']), function ($q) use ($r) {
+                    return $q->whereRaw('LOWER(merk) = ?', [mb_strtolower($r['merk'])]);
+                }, function ($q) {
+                    return $q->where(function ($sub) {
+                        $sub->whereNull('merk')->orWhere('merk', '');
+                    });
+                })
+                ->first();
 
             if (!$bahan) {
                 Bahan::create($isi + ['nama_bahan' => $r['nama_bahan']]);
@@ -395,7 +398,6 @@ class ImportController extends Controller
         if (is_string($nilai)) {
             $nilai = trim($nilai);
 
-            // Format Indonesia: "2,5" -> "2.5" (hanya kalau tidak ada titik, supaya "1.000,5" tidak salah baca)
             if (str_contains($nilai, ',') && !str_contains($nilai, '.')) {
                 $nilai = str_replace(',', '.', $nilai);
             }
@@ -406,14 +408,9 @@ class ImportController extends Controller
         $angka = (float) $nilai;
         if ($angka < 0) return null;
 
-        // Bulatkan 4 desimal: buang sisa floating point Excel (mis. 0.30000000000000004)
         return round($angka, 4);
     }
 
-    /**
-     * Cari data berdasarkan nama tanpa peduli huruf besar/kecil (meniru perilaku MySQL),
-     * kalau belum ada baru dibuat. Dipakai untuk satuan, kategori, dan ukuran.
-     */
     private function ambilAtauBuat(string $model, string $nama, array $tambahan = []): Model
     {
         $query = $model::query()->whereRaw('LOWER(nama) = ?', [mb_strtolower($nama)]);

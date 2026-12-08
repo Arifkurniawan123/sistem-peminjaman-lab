@@ -112,7 +112,7 @@
                 {{-- No HP --}}
                 <div>
                     <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        No. HP <span class="text-zinc-400">(opsional)</span>
+                        No. HP (opsional) <span class="text-zinc-400"></span>
                     </label>
                     <input type="text" name="no_hp" value="{{ old('no_hp') }}"
                            placeholder="Masukkan No HP"

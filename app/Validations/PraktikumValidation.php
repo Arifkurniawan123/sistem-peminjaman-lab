@@ -8,7 +8,6 @@ class PraktikumValidation
     {
         return [
             'nama'       => ['required', 'string', 'max:255'],
-            'keterangan' => ['required', 'string'],
         ];
     }
 
@@ -16,7 +15,6 @@ class PraktikumValidation
     {
         return [
             'nama'       => ['required', 'string', 'max:255'],
-            'keterangan' => ['required', 'string'],
         ];
     }
 
@@ -25,7 +23,6 @@ class PraktikumValidation
         return [
             'nama.required'       => 'Nama praktikum wajib diisi.',
             'nama.max'            => 'Nama praktikum maksimal 255 karakter.',
-            'keterangan.required' => 'Keterangan wajib diisi.',
         ];
     }
 }

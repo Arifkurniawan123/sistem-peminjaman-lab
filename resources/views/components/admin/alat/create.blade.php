@@ -35,10 +35,10 @@
                 {{-- HEADER KOLOM --}}
                 <div class="flex gap-2 mb-3 text-xs font-medium text-zinc-600 dark:text-zinc-400">
                     <div style="width: 22%;">Nama Alat <span class="text-red-500">*</span></div>
-                    <div style="width: 16%;">Kategori</div>
+                    <div style="width: 16%;">Kategori (opsional)</div>
                     <div style="width: 10%;">Stok</div>
                     <div style="width: 16%;">Satuan</div>
-                    <div style="width: 16%;">Ukuran</div>
+                    <div style="width: 16%;">Ukuran (opsional)</div>
                     <div style="width: 8%;"></div>
                 </div>
 
@@ -68,7 +68,7 @@
 
                         {{-- Stok --}}
                         <div style="width: 10%;">
-                            <input type="number" x-model="row.stok" :name="`items[${index}][stok]`" min="0" 
+                            <input type="number" x-model="row.stok" :name="`items[${index}][stok]`" min="0" placeholder="Masukkan Stok"
                                 class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
                                        focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
                         </div>

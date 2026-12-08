@@ -14,7 +14,7 @@ class UkuranController extends Controller
         $search = $request->input('search');
 
         $ukurans = Ukuran::when($search, function ($query, $search) {
-            return $query->where('nama', 'like', '%' . $search . '%');
+            return $query->whereLike('nama', '%' . $search . '%');
         })
             ->orderBy('nama', 'asc') // <-- Urut Abjad A-Z
             ->paginate(10)

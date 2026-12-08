@@ -6,6 +6,7 @@ use App\Models\Alat;
 use App\Models\Invoice;
 use App\Models\Pemakaian;
 use App\Models\Peminjaman;
+use App\Validations\PengajuanValidation; // ⬅️ Tambahan Import
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -137,27 +138,38 @@ class PengajuanController extends Controller
     // ==========================================================
     public function updateJumlah(Request $request, $id)
     {
-        $request->validate([
-            'alat'           => 'nullable|array',
-            'alat.*.id'      => 'required|exists:peminjaman_alat,id',
-            'alat.*.jumlah'  => 'required|integer|min:1',
-            'bahan'          => 'nullable|array',
-            'bahan.*.id'     => 'required|exists:pemakaian_bahan,id',
-            'bahan.*.jumlah' => 'required|numeric|min:0',
-        ]);
+        // ⬅️ Pakai PengajuanValidation
+        $request->validate(
+            PengajuanValidation::updateJumlah(),
+            PengajuanValidation::messages()
+        );
 
         DB::beginTransaction();
         try {
             $diperbarui = 0;
 
+            // ================= UPDATE ALAT =================
             foreach ($request->input('alat') ?? [] as $item) {
-                $peminjaman = Peminjaman::findOrFail($item['id']);
+                $peminjaman = Peminjaman::with('alat')->findOrFail($item['id']);
+                
                 if ($peminjaman->isMenunggu()) {
-                    $peminjaman->update(['jumlah' => $item['jumlah']]);
+                    $jumlahBaru   = (int) $item['jumlah'];
+                    $stokTersedia = $peminjaman->alat->stok;
+
+                    // ⬅️ SATPAM STOK ALAT
+                    if ($jumlahBaru > $stokTersedia) {
+                        throw new \DomainException(
+                            "Gagal! Jumlah alat \"{$peminjaman->alat->nama_alat}\" ({$jumlahBaru}) "
+                            . "melebihi stok tersedia ({$stokTersedia})."
+                        );
+                    }
+
+                    $peminjaman->update(['jumlah' => $jumlahBaru]);
                     $diperbarui++;
                 }
             }
 
+            // ================= UPDATE BAHAN =================
             foreach ($request->input('bahan') ?? [] as $item) {
                 $pemakaian = Pemakaian::with(['bahan', 'invoice'])->findOrFail($item['id']);
                 $baru      = round((float) $item['jumlah'], 4);
@@ -170,12 +182,12 @@ class PengajuanController extends Controller
                 }
 
                 if ($pemakaian->isDitolak()) {
-                    throw new \Exception("Bahan {$pemakaian->bahan->nama_bahan} sudah ditolak, jumlahnya tidak bisa diubah.");
+                    throw new \DomainException("Bahan {$pemakaian->bahan->nama_bahan} sudah ditolak, jumlahnya tidak bisa diubah.");
                 }
 
                 // Sudah diserahkan: boleh dikoreksi selama transaksi (invoice) belum selesai
                 if (in_array($pemakaian->invoice?->status, ['selesai', 'ditolak'], true)) {
-                    throw new \Exception("Transaksi {$pemakaian->invoice->kode_invoice} sudah {$pemakaian->invoice->status}, jumlah bahan tidak bisa diubah lagi.");
+                    throw new \DomainException("Transaksi {$pemakaian->invoice->kode_invoice} sudah {$pemakaian->invoice->status}, jumlah bahan tidak bisa diubah lagi.");
                 }
 
                 $lama    = round((float) $pemakaian->jumlah, 4);
@@ -183,6 +195,16 @@ class PengajuanController extends Controller
 
                 // Stok sudah terpotong sebesar jumlah lama -> sesuaikan hanya selisihnya
                 if ($selisih > 0) {
+                    // ⬅️ SATPAM STOK BAHAN
+                    $stokTersedia = round((float) $pemakaian->bahan->total_stok, 4);
+                    
+                    if ($selisih > $stokTersedia) {
+                        throw new \DomainException(
+                            "Gagal! Jumlah bahan \"{$pemakaian->bahan->nama_bahan}\" ({$baru}) "
+                            . "melebihi stok tersedia ({$stokTersedia} {$pemakaian->bahan->satuan})."
+                        );
+                    }
+
                     $pemakaian->bahan->ambilStok($selisih);   // botol dulu, baru sisa
                 } elseif ($selisih < 0) {
                     $pemakaian->bahan->kembalikanStok(abs($selisih));
@@ -207,6 +229,10 @@ class PengajuanController extends Controller
             }
 
             return back()->with('success', 'Jumlah berhasil diperbarui.');
+        } catch (\DomainException $e) {
+            // ⬅️ Tangkap error validasi stok secara spesifik
+            DB::rollBack();
+            return back()->with('error', $e->getMessage());
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui: ' . $e->getMessage());
@@ -331,6 +357,12 @@ class PengajuanController extends Controller
     // ==========================================================
     public function prosesUsulan(Request $request)
     {
+        // ⬅️ Tambahkan validasi yang sebelumnya tidak ada
+        $request->validate(
+            PengajuanValidation::prosesUsulan(),
+            PengajuanValidation::messages()
+        );
+
         $invoice = Invoice::findOrFail($request->invoice_id);
 
         DB::beginTransaction();
@@ -427,10 +459,11 @@ class PengajuanController extends Controller
     // ==========================================================
     public function terimaKembali(Request $request, $id)
     {
-        $request->validate([
-            'kondisi_kembali' => 'required|in:baik,rusak',
-            'keterangan'      => 'nullable|string',
-        ]);
+        // ⬅️ Pakai PengajuanValidation
+        $request->validate(
+            PengajuanValidation::terimaKembali(),
+            PengajuanValidation::messages()
+        );
 
         $peminjaman = Peminjaman::findOrFail($id);
 

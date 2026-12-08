@@ -44,21 +44,7 @@
                         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                     @enderror
                 </div>
-
-                {{-- Keterangan / Materi --}}
-                <div>
-                    <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        Keterangan / Materi <span class="text-red-500">*</span>
-                    </label>
-                    <textarea name="keterangan" rows="3"
-                              placeholder="Ubah Keterangan"
-                              class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-800 rounded-lg px-3 py-2 text-sm
-                                     focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">{{ old('keterangan', $praktikum->keterangan) }}</textarea>
-                    @error('keterangan')
-                        <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-
+                
                 {{-- Tombol --}}
                 <div class="flex gap-2 pt-5 border-t border-zinc-200 dark:border-zinc-700">
                     <flux:button type="submit" variant="primary" icon="check" x-bind:disabled="submitting">

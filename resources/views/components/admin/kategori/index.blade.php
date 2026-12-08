@@ -31,20 +31,20 @@
             <table class="w-full text-sm">
                 <thead class="bg-zinc-50 dark:bg-zinc-900/50">
                     <tr class="border-b border-zinc-200 dark:border-zinc-700">
-                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400 w-12">No</th>
-                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400">Nama</th>
-
-                        <th class="px-4 py-3 text-right font-medium text-zinc-600 dark:text-zinc-400 w-40">Aksi</th>
+                        {{-- Lebar kolom disamakan dengan Alat --}}
+                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400" style="width: 5%;">No</th>
+                        <th class="px-4 py-3 text-left font-medium text-zinc-600 dark:text-zinc-400" style="width: 70%;">Nama</th>
+                        <th class="px-4 py-3 text-center font-medium text-zinc-600 dark:text-zinc-400" style="width: 25%;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($kategoris as $i => $k)
-                        <tr
-                            class="border-b border-zinc-100 dark:border-zinc-700/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
-                            <td class="px-4 py-3 text-zinc-500">{{ $i + 1 }}</td>
+                        <tr class="border-b border-zinc-100 dark:border-zinc-700/50 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                            <td class="px-4 py-3 text-zinc-500">{{ $kategoris->firstItem() + $i }}</td>
                             <td class="px-4 py-3 font-medium text-zinc-800 dark:text-zinc-100">{{ $k->nama }}</td>
                             <td class="px-4 py-3">
-                                <div class="flex justify-end gap-2">
+                                {{-- justify-center agar tombol di tengah --}}
+                                <div class="flex justify-center gap-2">
                                     <flux:button :href="route('admin.kategori.edit', $k->id)" size="sm"
                                         variant="ghost" icon="pencil" wire:navigate>
                                         Edit
@@ -53,10 +53,8 @@
                                     <form method="POST" action="{{ route('admin.kategori.destroy', $k->id) }}"
                                         id="delete-form-{{ $k->id }}"
                                         onsubmit="event.preventDefault(); confirmDelete('{{ $k->id }}', @js($k->nama))">
-
                                         @csrf
                                         @method('DELETE')
-
                                         <flux:button type="submit" size="sm" variant="ghost" icon="trash"
                                             class="text-red-600">
                                             Hapus
@@ -67,7 +65,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-4 py-12 text-center text-zinc-400">
+                            <td colspan="3" class="px-4 py-12 text-center text-zinc-400">
                                 Belum ada data kategori
                             </td>
                         </tr>
@@ -75,10 +73,8 @@
                 </tbody>
             </table>
 
-
             {{-- FOOTER TABEL & PAGINATION --}}
-            <div
-                class="px-4 py-3 border-t border-zinc-200 dark:border-zinc-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="px-4 py-3 border-t border-zinc-200 dark:border-zinc-700 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div class="text-xs text-zinc-500 dark:text-zinc-400">
                     Menampilkan {{ $kategoris->firstItem() ?? 0 }} - {{ $kategoris->lastItem() ?? 0 }} dari
                     {{ $kategoris->total() }} data
@@ -112,6 +108,4 @@
             });
         }
     </script>
-
-    </flux:main>
 </x-layouts::app.sidebar>

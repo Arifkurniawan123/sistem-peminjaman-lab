@@ -140,6 +140,8 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('/alat-rusak', [AlatRusakController::class, 'index'])->name('alat-rusak');
     Route::post('/alat-rusak/{id}/ganti', [AlatRusakController::class, 'ganti'])->name('alat-rusak.ganti');
 
+    Route::post('/alat-rusak/{id}/update-perusak', [AlatRusakController::class, 'updatePerusak'])->name('alat-rusak.update-perusak');
+
     // ===== LAPORAN =====
     Route::get('/laporan/alat', [LaporanAlatController::class, 'index'])->name('laporan.alat');
     Route::get('/laporan/alat/export', [LaporanAlatController::class, 'export'])->name('laporan.alat.export');

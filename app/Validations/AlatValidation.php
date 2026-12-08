@@ -12,7 +12,7 @@ class AlatValidation
         'items.*.kategori'      => ['nullable', 'string', 'max:255'], 
         'items.*.stok'          => ['required', 'integer', 'min:0'],  
         'items.*.satuan'        => ['required', 'string', 'max:50'], 
-        'items.*.ukuran_id'     => ['required', 'exists:ukuran,id'],  
+        'items.*.ukuran_id'     => ['nullable', 'exists:ukuran,id'],  
     ];
 }
 
@@ -23,7 +23,7 @@ public static function update(): array
         'kategori'  => ['nullable', 'string', 'max:255'],
         'stok'      => ['required', 'integer', 'min:0'],
         'satuan'    => ['required', 'string', 'max:50'],
-        'ukuran_id' => ['required', 'exists:ukuran,id'],
+        'ukuran_id' => ['nullable', 'exists:ukuran,id'],
     ];
 }
      public static function messages(): array
@@ -39,8 +39,6 @@ public static function update(): array
             'items.*.stok.integer'        => 'Stok harus berupa angka.',
             'items.*.stok.min'            => 'Stok tidak boleh negatif.',
             'items.*.satuan.required'     => 'Satuan wajib dipilih.',     // <-- Tambah ini
-            'items.*.ukuran_id.required'  => 'Ukuran wajib dipilih.',     // <-- Tambah ini
-            'items.*.ukuran_id.exists'    => 'Ukuran yang dipilih tidak valid.',
 
             // Pesan untuk Edit (Satu Baris)
             'nama_alat.required'          => 'Nama alat wajib diisi.',
@@ -48,8 +46,6 @@ public static function update(): array
             'stok.integer'                => 'Stok harus berupa angka.',
             'stok.min'                    => 'Stok tidak boleh negatif.',
             'satuan.required'             => 'Satuan wajib dipilih.',     // <-- Tambah ini
-            'ukuran_id.required'          => 'Ukuran wajib dipilih.',     // <-- Tambah ini
-            'ukuran_id.exists'            => 'Ukuran yang dipilih tidak valid.',
         ];
     }
 }

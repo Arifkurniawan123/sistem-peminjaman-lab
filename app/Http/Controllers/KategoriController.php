@@ -14,7 +14,7 @@ class KategoriController extends Controller
         $search = $request->input('search');
 
         $kategoris = Kategori::when($search, function ($query, $search) {
-                return $query->where('nama', 'like', '%' . $search . '%');
+                return $query->whereLike('nama', '%' . $search . '%');
             })
             ->orderBy('nama', 'asc')
             ->paginate(10)

@@ -16,7 +16,7 @@ class BahanController extends Controller
         $search = $request->input('search');
 
         $bahans = Bahan::when($search, function ($query, $search) {
-            return $query->where('nama_bahan', 'like', '%' . $search . '%')
+            return $query->whereLike('nama_bahan', '%' . $search . '%')
              ->orWhere('merk', 'like', '%' . $search . '%');
         })
             ->orderBy('nama_bahan', 'asc') 
