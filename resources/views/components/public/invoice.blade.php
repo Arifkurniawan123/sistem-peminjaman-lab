@@ -145,8 +145,15 @@
             </div>
         @endif
 
-        {{-- ⬇️⬇️ PANEL AKSI MAHASISWA (TOMBOL LAPOR & SELESAI) ⬇️⬇️ --}}
+        {{-- PANEL AKSI MAHASISWA (TOMBOL LAPOR & SELESAI) --}}
         @if($invoice->status === 'diserahkan' && (!auth()->check() || !auth()->user()->isAdmin()))
+            @php
+                $adaUsulanPending   = $invoice->pemakaianBahan->contains('status_perubahan', 'menunggu');
+                $adaBelumDilaporkan = $invoice->pemakaianBahan
+                    ->contains(fn($b) => $b->status === 'diserahkan' && (float) $b->jumlah === 0.0);
+                $tombolSelesaiDisabled = $adaUsulanPending || $adaBelumDilaporkan;
+            @endphp
+
             <div class="rounded-xl border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-6 shadow-sm mb-6">
                 <div class="text-center mb-5">
                     <h3 class="font-bold text-lg text-blue-900 dark:text-blue-100">Aksi Peminjam</h3>
@@ -154,10 +161,20 @@
                         Jika alat sudah dikembalikan dan bahan sudah dipakai, silakan lakukan langkah di bawah ini.
                     </p>
                 </div>
-                
+
+                @if($adaUsulanPending)
+                    <div class="mb-4 rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-center text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300">
+                        Usulan pemakaian bahan sedang menunggu persetujuan admin.
+                    </div>
+                @elseif($adaBelumDilaporkan)
+                    <div class="mb-4 rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-center text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300">
+                        Ada bahan yang jumlah pemakaiannya belum dilaporkan.
+                    </div>
+                @endif
+
                 <div class="flex flex-col sm:flex-row gap-3">
                     {{-- Tombol Lapor Bahan --}}
-                    <a href="{{ route('peminjam.cek-order', $invoice->kode_invoice) }}" 
+                    <a href="{{ route('peminjam.cek-order', $invoice->kode_invoice) }}"
                        class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-white border border-blue-300 dark:border-blue-700 dark:bg-zinc-800 text-blue-700 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-zinc-700 transition font-semibold text-sm">
                         <flux:icon name="clipboard-document-list" class="w-5 h-5" />
                         Laporkan Jumlah Pemakaian
@@ -167,7 +184,9 @@
                     <form method="POST" action="{{ route('peminjam.invoice.proses') }}" class="flex-1">
                         @csrf
                         <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
-                        <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold text-sm shadow-sm">
+                        <button type="submit"
+                                @disabled($tombolSelesaiDisabled)
+                                class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-600">
                             <flux:icon name="check-circle" class="w-5 h-5" />
                             Selesaikan Peminjaman
                         </button>

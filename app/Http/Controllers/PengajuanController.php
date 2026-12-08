@@ -6,7 +6,7 @@ use App\Models\Alat;
 use App\Models\Invoice;
 use App\Models\Pemakaian;
 use App\Models\Peminjaman;
-use App\Validations\PengajuanValidation; // ⬅️ Tambahan Import
+use App\Validations\PengajuanValidation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,16 +60,13 @@ class PengajuanController extends Controller
 
         match ($filter) {
             'menunggu'   => $query->where('status', 'menunggu'),
-
             'diserahkan' => $query->where('status', 'diserahkan')
                 ->whereDoesntHave('invoice', fn($qi) => $qi->where('status', 'selesai')),
-
             'selesai'    => $query->where(function ($q) {
                 $q->where('status', 'ditolak')
                     ->orWhere(fn($q2) => $q2->where('status', 'diserahkan')
                         ->whereHas('invoice', fn($qi) => $qi->where('status', 'selesai')));
             }),
-
             default      => null,
         };
 
@@ -88,15 +85,22 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // NOTIFIKASI PENGAJUAN BARU
+    // 2. NOTIFIKASI (PENGAJUAN & USULAN BARU)
     // ==========================================================
     public function checkNotifications(Request $request)
     {
         $latestId = (int) Invoice::max('id');
-        $pending  = Invoice::where('status', 'menunggu')->count();
-        $items    = [];
-        $lastId   = $latestId;
+        
+        // Hitung pengajuan baru (invoice menunggu)
+        $pendingInvoices = Invoice::where('status', 'menunggu')->count();
+        
+        // Hitung usulan baru (bahan yang status_perubahan = 'menunggu')
+        $pendingUsulan = Pemakaian::where('status_perubahan', 'menunggu')->count();
+        
+        $items  = [];
+        $lastId = $latestId;
 
+        // 1. Ambil data pengajuan baru (jika ada parameter after_id)
         if ($request->filled('after_id')) {
             $invoices = Invoice::with('peminjam:id,nama')
                 ->withCount(['peminjamanAlat', 'pemakaianBahan'])
@@ -117,13 +121,30 @@ class PengajuanController extends Controller
             }
         }
 
+        // 2. Ambil data usulan bahan yang baru masuk (1 jam terakhir biar ga spam)
+        $usulanBaru = Pemakaian::with(['peminjam:id,nama', 'bahan:id,nama_bahan'])
+            ->where('status_perubahan', 'menunggu')
+            ->where('updated_at', '>=', now()->subHour())
+            ->orderBy('updated_at', 'desc')
+            ->limit(5)
+            ->get()
+            ->map(fn($p) => [
+                'id'     => $p->id,
+                'nama'   => $p->peminjam->nama ?? '-',
+                'bahan'  => $p->bahan->nama_bahan ?? '-',
+                'jumlah' => floatval($p->jumlah_usulan) 
+            ])->all();
+
         return response()->json([
-            'latest_id' => $lastId,
-            'pending'   => $pending,
-            'items'     => $items,
+            'latest_id'      => $lastId,
+            'pending'        => $pendingInvoices, 
+            'pending_usulan' => $pendingUsulan,
+            'items'          => $items,
+            'usulan_baru'    => $usulanBaru,
         ]);
     }
 
+    /** Helper untuk notifikasi: Menentukan tipe pengajuan (Alat / Bahan / Keduanya). */
     private function labelTipe(Invoice $invoice): string
     {
         return match (true) {
@@ -134,11 +155,10 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // 2. AKSI EDIT JUMLAH (ADMIN)
+    // 3. AKSI EDIT JUMLAH (ADMIN)
     // ==========================================================
     public function updateJumlah(Request $request, $id)
     {
-        // ⬅️ Pakai PengajuanValidation
         $request->validate(
             PengajuanValidation::updateJumlah(),
             PengajuanValidation::messages()
@@ -156,7 +176,6 @@ class PengajuanController extends Controller
                     $jumlahBaru   = (int) $item['jumlah'];
                     $stokTersedia = $peminjaman->alat->stok;
 
-                    // ⬅️ SATPAM STOK ALAT
                     if ($jumlahBaru > $stokTersedia) {
                         throw new \DomainException(
                             "Gagal! Jumlah alat \"{$peminjaman->alat->nama_alat}\" ({$jumlahBaru}) "
@@ -175,7 +194,6 @@ class PengajuanController extends Controller
                 $baru      = round((float) $item['jumlah'], 4);
 
                 if ($pemakaian->isMenunggu()) {
-                    // Belum disetujui: stok belum terpotong, cukup ubah jumlahnya
                     $pemakaian->update(['jumlah' => $baru]);
                     $diperbarui++;
                     continue;
@@ -185,7 +203,6 @@ class PengajuanController extends Controller
                     throw new \DomainException("Bahan {$pemakaian->bahan->nama_bahan} sudah ditolak, jumlahnya tidak bisa diubah.");
                 }
 
-                // Sudah diserahkan: boleh dikoreksi selama transaksi (invoice) belum selesai
                 if (in_array($pemakaian->invoice?->status, ['selesai', 'ditolak'], true)) {
                     throw new \DomainException("Transaksi {$pemakaian->invoice->kode_invoice} sudah {$pemakaian->invoice->status}, jumlah bahan tidak bisa diubah lagi.");
                 }
@@ -193,9 +210,7 @@ class PengajuanController extends Controller
                 $lama    = round((float) $pemakaian->jumlah, 4);
                 $selisih = round($baru - $lama, 4);
 
-                // Stok sudah terpotong sebesar jumlah lama -> sesuaikan hanya selisihnya
                 if ($selisih > 0) {
-                    // ⬅️ SATPAM STOK BAHAN
                     $stokTersedia = round((float) $pemakaian->bahan->total_stok, 4);
                     
                     if ($selisih > $stokTersedia) {
@@ -205,14 +220,13 @@ class PengajuanController extends Controller
                         );
                     }
 
-                    $pemakaian->bahan->ambilStok($selisih);   // botol dulu, baru sisa
+                    $pemakaian->bahan->ambilStok($selisih);
                 } elseif ($selisih < 0) {
                     $pemakaian->bahan->kembalikanStok(abs($selisih));
                 }
 
                 $data = ['jumlah' => $baru];
 
-                // Koreksi admin menggantikan usulan mahasiswa yang masih menunggu
                 if ($pemakaian->status_perubahan === 'menunggu') {
                     $data['jumlah_usulan']    = null;
                     $data['status_perubahan'] = 'disetujui';
@@ -230,7 +244,6 @@ class PengajuanController extends Controller
 
             return back()->with('success', 'Jumlah berhasil diperbarui.');
         } catch (\DomainException $e) {
-            // ⬅️ Tangkap error validasi stok secara spesifik
             DB::rollBack();
             return back()->with('error', $e->getMessage());
         } catch (\Exception $e) {
@@ -240,7 +253,7 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // 3. AKSI SETUJUI / TOLAK PER-ITEM (ALAT)
+    // 4. AKSI SETUJUI / TOLAK PER-ITEM (ALAT)
     // ==========================================================
     public function setujuiItemAlat($id)
     {
@@ -293,7 +306,7 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // 4. AKSI SETUJUI / TOLAK PER-ITEM (BAHAN)
+    // 5. AKSI SETUJUI / TOLAK PER-ITEM (BAHAN)
     // ==========================================================
     public function setujuiItemBahan($id)
     {
@@ -315,7 +328,6 @@ class PengajuanController extends Controller
                 throw new \Exception("Stok botol {$bahan->nama_bahan} tidak cukup. Tersedia: {$bahan->stok_botol} botol");
             }
 
-            // Jumlah boleh 0 (dilaporkan nanti via usulan)
             if ($pemakaian->jumlah > 0) {
                 $bahan->ambilStok($pemakaian->jumlah);
             }
@@ -353,11 +365,10 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // 5. AKSI SETUJUI / TOLAK USULAN PERUBAHAN
+    // 6. AKSI SETUJUI / TOLAK USULAN PERUBAHAN
     // ==========================================================
     public function prosesUsulan(Request $request)
     {
-        // ⬅️ Tambahkan validasi yang sebelumnya tidak ada
         $request->validate(
             PengajuanValidation::prosesUsulan(),
             PengajuanValidation::messages()
@@ -455,11 +466,10 @@ class PengajuanController extends Controller
     }
 
     // ==========================================================
-    // 6. AKSI PENGEMBALIAN ALAT
+    // 7. AKSI PENGEMBALIAN ALAT
     // ==========================================================
     public function terimaKembali(Request $request, $id)
     {
-        // ⬅️ Pakai PengajuanValidation
         $request->validate(
             PengajuanValidation::terimaKembali(),
             PengajuanValidation::messages()
@@ -482,8 +492,6 @@ class PengajuanController extends Controller
             if ($request->kondisi_kembali === 'baik') {
                 Alat::where('id', $peminjaman->alat_id)->increment('stok', $jumlahKembali);
             } else {
-                // Rusak: stok TIDAK bertambah, dicatat sebagai tanggungan peminjam
-                // sampai diganti (lihat AlatRusakController@ganti).
                 $peminjaman->jumlah_rusak += $jumlahKembali;
             }
 
@@ -495,14 +503,12 @@ class PengajuanController extends Controller
                 $peminjaman->tanggal_kembali = now();
             }
 
-            // Kondisi mengikuti sisa yang belum diganti: masih ada rusak -> 'rusak', kalau tidak -> 'baik'
             $peminjaman->kondisi_kembali = $peminjaman->adaRusakBelumDiganti() ? 'rusak' : 'baik';
             if ($request->keterangan) {
                 $peminjaman->keterangan = $request->keterangan;
             }
 
             $peminjaman->save();
-
             $peminjaman->invoice?->sinkronStatus();
         });
 

@@ -27,13 +27,32 @@ class InvoiceController extends Controller
         $request->validate(['invoice_id' => 'required|exists:invoice,id']);
         $invoice = Invoice::findOrFail($request->invoice_id);
 
-        $adaAlatAktif = $invoice->peminjamanAlat()->whereIn('status', ['menunggu', 'dipinjam', 'sebagian'])->exists();
-        if ($adaAlatAktif) return back()->with('error', 'Masih ada alat yang belum dikembalikan.');
+        // 1. Alat harus sudah dikembalikan semua
+        $adaAlatAktif = $invoice->peminjamanAlat()
+            ->whereIn('status', ['menunggu', 'dipinjam', 'sebagian'])
+            ->exists();
 
+        if ($adaAlatAktif) {
+            return back()->with('error', 'Masih ada alat yang belum dikembalikan.');
+        }
+
+        // 2. Usulan perubahan harus sudah diproses admin (kalau tidak, usulan menggantung
+        //    karena setelah invoice selesai admin tidak bisa memprosesnya lagi)
+        $adaUsulanPending = $invoice->pemakaianBahan()
+            ->where('status_perubahan', 'menunggu')
+            ->exists();
+
+        if ($adaUsulanPending) {
+            return back()->with('error', 'Masih ada usulan yang menunggu persetujuan admin.');
+        }
+
+        // 3. Semua bahan yang menunggu / diserahkan harus sudah dilaporkan jumlahnya
         $adaBahanBelumDilaporkan = $invoice->pemakaianBahan()
             ->where(function ($q) {
-                $q->where('status', 'menunggu')->orWhere(fn($q) => $q->where('status', 'diserahkan')->where('jumlah', 0));
+                $q->where('status', 'menunggu')
+                  ->orWhere(fn($q) => $q->where('status', 'diserahkan')->where('jumlah', 0));
             })->exists();
+
         if ($adaBahanBelumDilaporkan) {
             return redirect()
                 ->route('peminjam.cek-order', ['kode_invoice' => $invoice->kode_invoice])
@@ -41,7 +60,10 @@ class InvoiceController extends Controller
         }
 
         $invoice->update(['status' => 'selesai']);
-        return redirect()->route('peminjam.invoice.show', $invoice->kode_invoice)->with('success', 'Peminjaman telah diselesaikan.');
+
+        return redirect()
+            ->route('peminjam.invoice.show', $invoice->kode_invoice)
+            ->with('success', 'Peminjaman telah diselesaikan.');
     }
 
     public function cekOrder(Request $request)
