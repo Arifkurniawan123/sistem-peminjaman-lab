@@ -23,6 +23,17 @@ class Bahan extends Model
         'isi_per_botol' => 'decimal:10',
     ];
 
+    // ===== RELASI =====
+
+    /**
+     * Relasi ke tabel pemakaian bahan.
+     * Dipakai untuk mencegah penghapusan bahan jika sudah ada riwayat pemakaian.
+     */
+    public function pemakaianBahan()
+    {
+        return $this->hasMany(Pemakaian::class, 'bahan_id');
+    }
+
     // ===== ACCESSOR =====
     public function getTotalStokAttribute(): float
     {

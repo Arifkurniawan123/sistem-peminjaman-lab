@@ -88,10 +88,17 @@ class PeminjamController extends Controller
 
         return redirect()->route('admin.peminjam')->with('success', 'Data peminjam berhasil diperbarui.');
     }
+    
     public function destroy($id)
     {
         $peminjam = Peminjam::findOrFail($id);
-        $nama     = $peminjam->nama;
+
+        // ⬅️ CEK RELASI TRANSAKSI
+        if ($peminjam->peminjamanAlat()->exists() || $peminjam->pemakaianBahan()->exists() || $peminjam->invoiceTerakhir()->exists()) {
+            return back()->with('error', "Peminjam \"{$peminjam->nama}\" tidak bisa dihapus karena memiliki riwayat transaksi.");
+        }
+
+        $nama = $peminjam->nama;
         $peminjam->delete();
 
         return redirect()->route('admin.peminjam')->with('success', "Peminjam \"{$nama}\" berhasil dihapus.");

@@ -66,6 +66,17 @@ class PraktikumController extends Controller
     public function destroy($id)
     {
         $praktikum = Praktikum::findOrFail($id);
+
+        // ⬅️ CEK RELASI TRANSAKSI
+        if ($praktikum->peminjamanAlat()->exists() || $praktikum->pemakaianBahan()->exists()) {
+            return back()->with('error', "Praktikum \"{$praktikum->nama}\" tidak bisa dihapus karena masih digunakan dalam transaksi.");
+        }
+
+        // Cek di tabel peminjam juga
+        if (\App\Models\Peminjam::where('praktikum_id', $id)->exists()) {
+            return back()->with('error', "Praktikum \"{$praktikum->nama}\" tidak bisa dihapus karena masih terdaftar pada data peminjam.");
+        }
+
         $nama = $praktikum->nama;
         $praktikum->delete();
 

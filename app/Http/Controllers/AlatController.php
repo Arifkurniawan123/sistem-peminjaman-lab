@@ -94,6 +94,12 @@ class AlatController extends Controller
     public function destroy($id)
     {
         $alat = Alat::findOrFail($id);
+
+        // ⬅️ CEK RELASI TRANSAKSI
+        if ($alat->peminjamanAlat()->exists()) {
+            return back()->with('error', "Alat \"{$alat->nama_alat}\" tidak bisa dihapus karena sudah memiliki riwayat peminjaman.");
+        }
+
         $nama = $alat->nama_alat;
         $alat->delete();
 

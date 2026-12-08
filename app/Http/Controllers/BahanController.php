@@ -88,6 +88,12 @@ class BahanController extends Controller
     public function destroy($id)
     {
         $bahan = Bahan::findOrFail($id);
+
+        // ⬅️ CEK RELASI TRANSAKSI
+        if ($bahan->pemakaianBahan()->exists()) {
+            return back()->with('error', "Bahan \"{$bahan->nama_bahan}\" tidak bisa dihapus karena sudah memiliki riwayat pemakaian.");
+        }
+
         $nama = $bahan->nama_bahan;
         $bahan->delete();
 
