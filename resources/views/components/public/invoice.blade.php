@@ -145,25 +145,43 @@
             </div>
         @endif
 
-        {{-- TOMBOL SELESAI (UNTUK MAHASISWA) --}}
+        {{-- ⬇️⬇️ PANEL AKSI MAHASISWA (TOMBOL LAPOR & SELESAI) ⬇️⬇️ --}}
         @if($invoice->status === 'diserahkan' && (!auth()->check() || !auth()->user()->isAdmin()))
-            <form method="POST" action="{{ route('peminjam.invoice.proses') }}" class="rounded-xl border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-5 shadow-sm mb-6">
-                @csrf
-                <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
-                <p class="text-sm text-blue-800 dark:text-blue-300 mb-3 font-medium">Sudah selesai praktikum? Klik tombol ini untuk menyelesaikan peminjaman.</p>
-                <flux:button type="submit" variant="primary" class="w-full">Selesaikan Peminjaman</flux:button>
-            </form>
+            <div class="rounded-xl border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20 p-6 shadow-sm mb-6">
+                <div class="text-center mb-5">
+                    <h3 class="font-bold text-lg text-blue-900 dark:text-blue-100">Aksi Peminjam</h3>
+                    <p class="text-sm text-blue-800 dark:text-blue-300 mt-1">
+                        Jika alat sudah dikembalikan dan bahan sudah dipakai, silakan lakukan langkah di bawah ini.
+                    </p>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row gap-3">
+                    {{-- Tombol Lapor Bahan --}}
+                    <a href="{{ route('peminjam.cek-order', $invoice->kode_invoice) }}" 
+                       class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-white border border-blue-300 dark:border-blue-700 dark:bg-zinc-800 text-blue-700 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-zinc-700 transition font-semibold text-sm">
+                        <flux:icon name="clipboard-document-list" class="w-5 h-5" />
+                        Laporkan Jumlah Pemakaian
+                    </a>
+
+                    {{-- Tombol Selesaikan Peminjaman --}}
+                    <form method="POST" action="{{ route('peminjam.invoice.proses') }}" class="flex-1">
+                        @csrf
+                        <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
+                        <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold text-sm shadow-sm">
+                            <flux:icon name="check-circle" class="w-5 h-5" />
+                            Selesaikan Peminjaman
+                        </button>
+                    </form>
+                </div>
+                <p class="text-xs text-center text-blue-700 dark:text-blue-400 mt-4">
+                    *Pastikan semua bahan sudah dilaporkan sebelum menekan tombol Selesaikan.
+                </p>
+            </div>
         @endif
 
         {{-- LINK BAWAH --}}
-        <div class="text-center mt-6 text-sm text-zinc-500 space-y-2">
-            <div>
-                Sudah selesai pakai alat atau bahan ?
-                <a href="{{ route('peminjam.cek-order', $invoice->kode_invoice) }}" class="text-blue-600 hover:underline font-medium">Laporkan jumlah pemakaian</a>
-            </div>
-            <div>
-                <a href="{{ route('peminjam.form') }}" class="text-blue-600 hover:underline">Buat pengajuan baru</a>
-            </div>
+        <div class="text-center mt-6 text-sm text-zinc-500">
+            <a href="{{ route('peminjam.form') }}" class="text-blue-600 hover:underline">Buat pengajuan baru</a>
         </div>
     </div>
 </x-public.layout>
