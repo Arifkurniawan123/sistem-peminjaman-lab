@@ -203,4 +203,19 @@
             <a href="{{ route('peminjam.form') }}" class="text-blue-600 hover:underline">Buat pengajuan baru</a>
         </div>
     </div>
+
+    {{-- AUTO REFRESH SELAMA STATUS BELUM FINAL --}}
+    @if(!in_array($invoice->status, ['selesai', 'ditolak']))
+        <script>
+            setInterval(() => {
+                if (document.hidden) return;
+
+                // skip kalau user sedang mengetik di input/select/textarea
+                const active = document.activeElement;
+                if (active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName)) return;
+
+                window.location.reload();
+            }, 15000);
+        </script>
+    @endif
 </x-public.layout>

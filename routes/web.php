@@ -132,11 +132,16 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('/pengajuan/proses-usulan',     [PengajuanController::class, 'prosesUsulan'])->name('pengajuan.proses-usulan');
     Route::post('/pengajuan/alat/{id}/kembali', [PengajuanController::class, 'terimaKembali'])->name('pengajuan.alat.kembali');
 
+    Route::post('/pengajuan/alat/{id}/hapus', [PengajuanController::class, 'hapusItemAlat'])
+        ->name('pengajuan.alat.hapus');
+
+    Route::post('/pengajuan/bahan/{id}/hapus', [PengajuanController::class, 'hapusItemBahan'])
+        ->name('pengajuan.bahan.hapus');
     // ===== TRANSAKSI: KELOLA INVOICE (READ ONLY) =====
     Route::get('/invoice', [InvoiceController::class, 'indexAdmin'])->name('invoice.index');
     Route::get('/invoice/{id}/detail', [InvoiceController::class, 'showAdmin'])->name('invoice.show');
 
-        // ===== TRANSAKSI: ALAT RUSAK & GANTI RUGI =====
+    // ===== TRANSAKSI: ALAT RUSAK & GANTI RUGI =====
     Route::get('/alat-rusak', [AlatRusakController::class, 'index'])->name('alat-rusak');
     Route::post('/alat-rusak/{id}/ganti', [AlatRusakController::class, 'ganti'])->name('alat-rusak.ganti');
 

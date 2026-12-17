@@ -24,7 +24,12 @@
                   searchBahan: '',
                   get filteredAlats() {
                       if (this.searchAlat === '') return {{ Js::from($alats) }};
-                      return {{ Js::from($alats) }}.filter(a => a.nama_alat.toLowerCase().includes(this.searchAlat.toLowerCase()));
+                      const q = this.searchAlat.toLowerCase();
+                      return {{ Js::from($alats) }}.filter(a =>
+                          a.nama_alat.toLowerCase().includes(q)
+                          || (a.ukuran?.nama ?? '').toLowerCase().includes(q)
+                          || (a.satuan ?? '').toLowerCase().includes(q)
+                      );
                   },
                   get filteredBahans() {
                       if (this.searchBahan === '') return {{ Js::from($bahans) }};
@@ -137,7 +142,7 @@
                 {{-- === ALAT === --}}
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                     <h3 class="font-medium text-zinc-700 dark:text-zinc-300">Peminjaman Alat</h3>
-                    <input type="text" x-model="searchAlat" placeholder="Cari alat..." 
+                    <input type="text" x-model="searchAlat" placeholder="Cari alat / ukuran..." 
                            class="w-full sm:w-64 text-sm border border-zinc-300 dark:border-zinc-600 rounded-lg px-3 py-1.5 dark:bg-zinc-900 dark:text-zinc-100 focus:ring-2 focus:ring-blue-500">
                 </div>
 
@@ -148,18 +153,24 @@
                                 <select :name="`items_alat[${i}][alat_id]`" 
                                         @change="
                                             const opt = $event.target.selectedOptions[0];
-                                            row.stok = parseFloat(opt.dataset.stok) || 0;
+                                            row.stok   = parseFloat(opt.dataset.stok) || 0;
                                             row.satuan = opt.dataset.satuan || '';
+                                            row.ukuran = opt.dataset.ukuran || '';
                                         "
                                         class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">
                                     <option value="">-- Pilih Alat --</option>
                                     <template x-for="a in filteredAlats" :key="a.id">
-                                        <option :value="a.id" :data-stok="a.stok" :data-satuan="a.satuan" x-text="a.nama_alat"></option>
+                                        <option :value="a.id"
+                                                :data-stok="a.stok"
+                                                :data-satuan="a.satuan"
+                                                :data-ukuran="a.ukuran?.nama ?? ''"
+                                                x-text="a.ukuran?.nama ? `${a.nama_alat} — ${a.ukuran.nama} (${a.stok} ${a.satuan})` : `${a.nama_alat} (${a.stok} ${a.satuan})`"></option>
                                     </template>
                                 </select>
 
                                 <div class="text-xs text-zinc-500 mt-1" x-show="row.satuan">
                                     Stok: <span x-text="row.stok"></span> <span x-text="row.satuan"></span>
+                                    <span x-show="row.ukuran" class="text-zinc-400"> · Ukuran: <span x-text="row.ukuran"></span></span>
                                 </div>
                                 @error('items_alat')
                                     <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
@@ -167,7 +178,6 @@
                             </div>
 
                             <div class="w-24">
-                                {{-- ⬅️ PERUBAHAN DI SINI: Tambahkan :max="row.stok || 1" --}}
                                 <input type="number" :name="`items_alat[${i}][jumlah]`" min="1" :max="row.stok || 1" value="1" placeholder="Jumlah"
                                        class="w-full border border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900 rounded-lg px-3 py-2 text-sm
                                               focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-zinc-100">

@@ -90,13 +90,13 @@ class PengajuanController extends Controller
     public function checkNotifications(Request $request)
     {
         $latestId = (int) Invoice::max('id');
-        
+
         // Hitung pengajuan baru (invoice menunggu)
         $pendingInvoices = Invoice::where('status', 'menunggu')->count();
-        
+
         // Hitung usulan baru (bahan yang status_perubahan = 'menunggu')
         $pendingUsulan = Pemakaian::where('status_perubahan', 'menunggu')->count();
-        
+
         $items  = [];
         $lastId = $latestId;
 
@@ -132,12 +132,12 @@ class PengajuanController extends Controller
                 'id'     => $p->id,
                 'nama'   => $p->peminjam->nama ?? '-',
                 'bahan'  => $p->bahan->nama_bahan ?? '-',
-                'jumlah' => floatval($p->jumlah_usulan) 
+                'jumlah' => floatval($p->jumlah_usulan)
             ])->all();
 
         return response()->json([
             'latest_id'      => $lastId,
-            'pending'        => $pendingInvoices, 
+            'pending'        => $pendingInvoices,
             'pending_usulan' => $pendingUsulan,
             'items'          => $items,
             'usulan_baru'    => $usulanBaru,
@@ -171,7 +171,7 @@ class PengajuanController extends Controller
             // ================= UPDATE ALAT =================
             foreach ($request->input('alat') ?? [] as $item) {
                 $peminjaman = Peminjaman::with('alat')->findOrFail($item['id']);
-                
+
                 if ($peminjaman->isMenunggu()) {
                     $jumlahBaru   = (int) $item['jumlah'];
                     $stokTersedia = $peminjaman->alat->stok;
@@ -179,7 +179,7 @@ class PengajuanController extends Controller
                     if ($jumlahBaru > $stokTersedia) {
                         throw new \DomainException(
                             "Gagal! Jumlah alat \"{$peminjaman->alat->nama_alat}\" ({$jumlahBaru}) "
-                            . "melebihi stok tersedia ({$stokTersedia})."
+                                . "melebihi stok tersedia ({$stokTersedia})."
                         );
                     }
 
@@ -212,11 +212,11 @@ class PengajuanController extends Controller
 
                 if ($selisih > 0) {
                     $stokTersedia = round((float) $pemakaian->bahan->total_stok, 4);
-                    
+
                     if ($selisih > $stokTersedia) {
                         throw new \DomainException(
                             "Gagal! Jumlah bahan \"{$pemakaian->bahan->nama_bahan}\" ({$baru}) "
-                            . "melebihi stok tersedia ({$stokTersedia} {$pemakaian->bahan->satuan})."
+                                . "melebihi stok tersedia ({$stokTersedia} {$pemakaian->bahan->satuan})."
                         );
                     }
 
@@ -513,5 +513,39 @@ class PengajuanController extends Controller
         });
 
         return back()->with('success', 'Alat berhasil dikembalikan.');
+    }
+
+    // ==========================================================
+    // 8. SOFT DELETE ITEM FINAL (hanya di Pengajuan)
+    // ==========================================================
+    public function hapusItemAlat($id)
+    {
+        $peminjaman = Peminjaman::with('alat')->findOrFail($id);
+
+        if (!$peminjaman->isSelesai()) {
+            return back()->with('error', 'Hanya alat dengan status selesai (dikembalikan/ditolak) yang bisa dihapus.');
+        }
+
+        $nama = $peminjaman->alat->nama_alat ?? 'Alat';
+        $peminjaman->delete();
+
+        return back()->with('success', "Data peminjaman \"{$nama}\" berhasil dihapus.");
+    }
+
+    public function hapusItemBahan($id)
+    {
+        $pemakaian = Pemakaian::with('bahan')->findOrFail($id);
+
+        $final = $pemakaian->isDitolak()
+            || ($pemakaian->isDiserahkan() && $pemakaian->invoice?->status === 'selesai');
+
+        if (!$final) {
+            return back()->with('error', 'Hanya bahan dengan status final yang bisa dihapus.');
+        }
+
+        $nama = $pemakaian->bahan->nama_bahan ?? 'Bahan';
+        $pemakaian->delete();
+
+        return back()->with('success', "Data pemakaian \"{$nama}\" berhasil dihapus.");
     }
 }

@@ -20,7 +20,10 @@ class FormPeminjamanController extends Controller
     {
         $title      = 'Form Peminjam';
         $praktikums = Praktikum::orderBy('nama')->get();
-        $alats      = Alat::where('stok', '>', 0)->orderBy('nama_alat')->get();
+        $alats      = Alat::with('ukuran')                    // ⬅️ TAMBAH with('ukuran')
+            ->where('stok', '>', 0)
+            ->orderBy('nama_alat')
+            ->get();
         $bahans     = Bahan::where(function ($q) {
             $q->where('stok', '>', 0)
                 ->orWhere('stok_botol', '>', 0);

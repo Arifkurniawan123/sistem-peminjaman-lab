@@ -5,8 +5,8 @@
     {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
 </title>
 
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" href="{{ asset('logo.png') }}" sizes="128x128">
+<link rel="apple-touch-icon" href="{{ asset('logo.png') }}">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 @fonts

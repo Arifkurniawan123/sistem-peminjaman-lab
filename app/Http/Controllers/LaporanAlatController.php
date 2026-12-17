@@ -15,67 +15,80 @@ class LaporanAlatController extends Controller
 {
     private function getItems($praktikumId, $bulan, $tahun)
     {
-        return Peminjaman::with(['alat.ukuran', 'peminjam'])
-            ->where('praktikum_id', $praktikumId)
+        $query = Peminjaman::with(['alat.ukuran', 'peminjam', 'praktikum'])
             ->whereIn('status', ['dipinjam', 'sebagian', 'dikembalikan'])
             ->whereMonth('tanggal_pinjam', $bulan)
-            ->whereYear('tanggal_pinjam', $tahun)
-            ->get()
-            ->groupBy('alat_id')
-            ->map(function ($group) {
-                $alat = $group->first()->alat;
-                
-                // Ambil nama peminjam unik (tanpa angka)
-                $peminjamList = $group->pluck('peminjam.nama')->unique()->implode(', ');
+            ->whereYear('tanggal_pinjam', $tahun);
 
-                // Alat rusak yang belum diganti (setelah diganti, kondisi kembali jadi 'baik')
-                $belumGanti = $group->sum(fn ($p) => $p->jumlahBelumDiganti());
+        // Kalau bukan 'all', filter praktikum
+        if ($praktikumId !== 'all' && $praktikumId !== null) {
+            $query->where('praktikum_id', $praktikumId);
+        }
+
+        return $query->get()
+            ->groupBy(fn($p) => $p->praktikum_id . '|' . $p->alat_id)   // group per praktikum + alat
+            ->map(function ($group) {
+                $first  = $group->first();
+                $alat   = $first->alat;
+                $praktikum = $first->praktikum;
+
+                $peminjamList = $group->pluck('peminjam.nama')->unique()->implode(', ');
+                $belumGanti   = $group->sum(fn($p) => $p->jumlahBelumDiganti());
 
                 return [
-                    'peminjam'  => $peminjamList, // Pindah ke urutan pertama
-                    'nama_alat' => $alat->nama_alat ?? '-',
-                    'kategori'  => $alat->kategori ?? '-',
-                    'ukuran'    => optional($alat->ukuran)->nama ?? '-',
-                    'satuan'    => $alat->satuan ?? '-',
-                    'kondisi'   => $belumGanti > 0
+                    'praktikum'   => $praktikum->nama ?? '-',
+                    'peminjam'    => $peminjamList,
+                    'nama_alat'   => $alat->nama_alat ?? '-',
+                    'kategori'    => $alat->kategori ?? '-',
+                    'ukuran'      => optional($alat->ukuran)->nama ?? '-',
+                    'satuan'      => $alat->satuan ?? '-',
+                    'kondisi'     => $belumGanti > 0
                         ? 'rusak'
-                        : ($group->first()->kondisi_kembali ?? 'Sedang Dipinjam'),
-                    'jumlah'    => $group->sum('jumlah'),
-                    // Info tambahan (belum dipakai di tampilan/export lama, aman diabaikan)
-                    'rusak'     => $group->sum('jumlah_rusak'),
-                    'diganti'   => $group->sum('jumlah_diganti'),
+                        : ($first->kondisi_kembali ?? 'Sedang Dipinjam'),
+                    'jumlah'      => $group->sum('jumlah'),
+                    'rusak'       => $group->sum('jumlah_rusak'),
+                    'diganti'     => $group->sum('jumlah_diganti'),
                     'belum_diganti' => $belumGanti,
                 ];
             })
             ->values();
     }
-
     public function index(Request $request)
     {
         $title = 'Laporan Peminjaman Alat';
 
-        $praktikums = Praktikum::orderBy('nama')->get();
+        $praktikums  = Praktikum::orderBy('nama')->get();
         $praktikumId = $request->get('praktikum_id', $praktikums->first()->id ?? null);
-        $praktikum = $praktikumId ? Praktikum::find($praktikumId) : null;
+        $praktikum   = ($praktikumId && $praktikumId !== 'all')
+            ? Praktikum::find($praktikumId)
+            : null;
 
         $bulan = $request->get('bulan', date('m'));
         $tahun = $request->get('tahun', date('Y'));
 
         $items = $praktikumId ? $this->getItems($praktikumId, $bulan, $tahun) : collect();
 
-        return view('components.admin.laporan.alat',
-            compact('title', 'praktikums', 'praktikumId', 'praktikum', 'items', 'bulan', 'tahun'));
+        return view(
+            'components.admin.laporan.alat',
+            compact('title', 'praktikums', 'praktikumId', 'praktikum', 'items', 'bulan', 'tahun')
+        );
     }
-
     public function export(Request $request)
     {
         $praktikumId = $request->get('praktikum_id');
         $bulan = $request->get('bulan', date('m'));
         $tahun = $request->get('tahun', date('Y'));
 
-        $praktikum = Praktikum::find($praktikumId);
-        if (!$praktikum) {
-            return back()->with('error', 'Praktikum tidak ditemukan.');
+        if ($praktikumId === 'all') {
+            $namaPraktikum = 'Semua Praktikum';
+            $slug = 'semua-praktikum';
+        } else {
+            $praktikum = Praktikum::find($praktikumId);
+            if (!$praktikum) {
+                return back()->with('error', 'Praktikum tidak ditemukan.');
+            }
+            $namaPraktikum = $praktikum->nama;
+            $slug = Str::slug($praktikum->nama);
         }
 
         $items = $this->getItems($praktikumId, $bulan, $tahun)->toArray();
@@ -85,10 +98,10 @@ class LaporanAlatController extends Controller
             ->translatedFormat('F Y');
 
         $namaAdmin = Auth::user()->name;
-        $namaFile = 'laporan-alat-' . Str::slug($praktikum->nama) . "-{$bulan}-{$tahun}.xlsx";
+        $namaFile = 'laporan-alat-' . $slug . "-{$bulan}-{$tahun}.xlsx";
 
         return Excel::download(
-            new LaporanAlatExport($items, $praktikum->nama, $periode, $namaAdmin),
+            new LaporanAlatExport($items, $namaPraktikum, $periode, $namaAdmin),
             $namaFile
         );
     }

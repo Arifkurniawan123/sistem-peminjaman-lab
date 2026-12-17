@@ -10,9 +10,14 @@
     {{-- SIDEBAR --}}
     <flux:sidebar sticky collapsible="mobile"
         class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
-
         <flux:sidebar.header>
-            <x-app-logo :sidebar="true" href="{{ route('admin.dashboard') }}" wire:navigate />
+            <a href="{{ route('admin.dashboard') }}" wire:navigate
+                class="flex flex-col items-start justify-center gap-1.5 px-2 py-1 w-full hover:opacity-80 transition">
+                <img src="{{ asset('logo.png') }}" alt="Logo" class="w-28 h-auto object-contain" />
+                <span class="text-sm font-bold text-zinc-800 dark:text-zinc-100 text-left leading-tight">
+                    Sistem Peminjaman
+                </span>
+            </a>
             <flux:sidebar.collapse class="lg:hidden" />
         </flux:sidebar.header>
 

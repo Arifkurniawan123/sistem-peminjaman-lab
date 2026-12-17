@@ -26,10 +26,6 @@ class Alat extends Model
         return $this->belongsTo(Ukuran::class, 'ukuran_id');
     }
 
-    /**
-     * ⬅️ TAMBAHAN: Relasi ke tabel peminjaman.
-     * Wajib ada agar AlatController bisa mengecek riwayat sebelum menghapus.
-     */
     public function peminjamanAlat()
     {
         return $this->hasMany(Peminjaman::class, 'alat_id');

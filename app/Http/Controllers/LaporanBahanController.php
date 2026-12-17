@@ -15,45 +15,54 @@ class LaporanBahanController extends Controller
 {
     private function getItems($praktikumId, $bulan, $tahun)
     {
-        return Pemakaian::with(['bahan', 'peminjam'])
-            ->where('praktikum_id', $praktikumId)
+        $query = Pemakaian::with(['bahan', 'peminjam', 'praktikum'])
             ->where('status', 'diserahkan')
             ->whereMonth('tanggal_pakai', $bulan)
-            ->whereYear('tanggal_pakai', $tahun)
-            ->get()
-            ->groupBy('bahan_id')
+            ->whereYear('tanggal_pakai', $tahun);
+
+        if ($praktikumId !== 'all' && $praktikumId !== null) {
+            $query->where('praktikum_id', $praktikumId);
+        }
+
+        return $query->get()
+            ->groupBy(fn($p) => $p->praktikum_id . '|' . $p->bahan_id)
             ->map(function ($group) {
-                $bahan = $group->first()->bahan;
-                
-                // Ambil nama peminjam unik (tanpa angka)
+                $first = $group->first();
+                $bahan = $first->bahan;
+                $praktikum = $first->praktikum;
+
                 $peminjamList = $group->pluck('peminjam.nama')->unique()->implode(', ');
 
                 return [
+                    'praktikum'  => $praktikum->nama ?? '-',
                     'peminjam'   => $peminjamList,
                     'nama_bahan' => $bahan->nama_bahan ?? '-',
                     'merk'       => $bahan->merk ?? '-',
                     'satuan'     => $bahan->satuan ?? '',
-                    'jumlah'     => round((float) $group->sum('jumlah'), 4), // bulatkan supaya tidak muncul 0.30000000000000004
+                    'jumlah'     => round((float) $group->sum('jumlah'), 4),
                 ];
             })
             ->values();
     }
-
     public function index(Request $request)
     {
         $title = 'Laporan Pemakaian Bahan';
 
-        $praktikums = Praktikum::orderBy('nama')->get();
+        $praktikums  = Praktikum::orderBy('nama')->get();
         $praktikumId = $request->get('praktikum_id', $praktikums->first()->id ?? null);
-        $praktikum = $praktikumId ? Praktikum::find($praktikumId) : null;
+        $praktikum   = ($praktikumId && $praktikumId !== 'all')
+            ? Praktikum::find($praktikumId)
+            : null;
 
         $bulan = $request->get('bulan', date('m'));
         $tahun = $request->get('tahun', date('Y'));
 
         $items = $praktikumId ? $this->getItems($praktikumId, $bulan, $tahun) : collect();
 
-        return view('components.admin.laporan.bahan',
-            compact('title', 'praktikums', 'praktikumId', 'praktikum', 'items', 'bulan', 'tahun'));
+        return view(
+            'components.admin.laporan.bahan',
+            compact('title', 'praktikums', 'praktikumId', 'praktikum', 'items', 'bulan', 'tahun')
+        );
     }
 
     public function export(Request $request)
@@ -62,9 +71,16 @@ class LaporanBahanController extends Controller
         $bulan = $request->get('bulan', date('m'));
         $tahun = $request->get('tahun', date('Y'));
 
-        $praktikum = Praktikum::find($praktikumId);
-        if (!$praktikum) {
-            return back()->with('error', 'Praktikum tidak ditemukan.');
+        if ($praktikumId === 'all') {
+            $namaPraktikum = 'Semua Praktikum';
+            $slug = 'semua-praktikum';
+        } else {
+            $praktikum = Praktikum::find($praktikumId);
+            if (!$praktikum) {
+                return back()->with('error', 'Praktikum tidak ditemukan.');
+            }
+            $namaPraktikum = $praktikum->nama;
+            $slug = Str::slug($praktikum->nama);
         }
 
         $items = $this->getItems($praktikumId, $bulan, $tahun)->toArray();
@@ -74,10 +90,10 @@ class LaporanBahanController extends Controller
             ->translatedFormat('F Y');
 
         $namaAdmin = Auth::user()->name;
-        $namaFile = 'laporan-bahan-' . Str::slug($praktikum->nama) . "-{$bulan}-{$tahun}.xlsx";
+        $namaFile = 'laporan-bahan-' . $slug . "-{$bulan}-{$tahun}.xlsx";
 
         return Excel::download(
-            new LaporanBahanExport($items, $praktikum->nama, $periode, $namaAdmin),
+            new LaporanBahanExport($items, $namaPraktikum, $periode, $namaAdmin),
             $namaFile
         );
     }

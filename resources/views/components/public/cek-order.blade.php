@@ -17,7 +17,7 @@
             <h1 class="text-2xl font-bold text-zinc-800 dark:text-zinc-100">Cek Status Peminjaman</h1>
         </div>
 
-        {{-- GLOBAL ERROR VALIDASI (TAMBAHAN BARU) --}}
+        {{-- GLOBAL ERROR VALIDASI --}}
         @if ($errors->any())
             <div class="mb-6 rounded-lg bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border border-red-300 dark:border-red-800 p-4">
                 <p class="font-semibold text-sm mb-1">Terjadi kesalahan:</p>
@@ -74,6 +74,9 @@
                                 <div class="flex justify-between items-center py-3 text-sm border-b border-zinc-200 dark:border-zinc-700 last:border-0">
                                     <div>
                                         <span class="text-zinc-800 dark:text-zinc-200 font-medium">{{ $alat->alat->nama_alat }}</span>
+                                        @if($alat->alat?->ukuran)
+                                            <span class="text-xs text-zinc-500">({{ $alat->alat->ukuran->nama }})</span>
+                                        @endif
                                         <flux:badge :color="$alat->status_color" size="sm" class="ml-2">{{ $alat->status_label }}</flux:badge>
                                     </div>
                                     <div class="font-bold text-zinc-800 dark:text-zinc-100">
@@ -139,4 +142,19 @@
             </div>
         @endif
     </div>
+
+    {{-- AUTO REFRESH SELAMA STATUS BELUM FINAL --}}
+    @if($invoice && !in_array($invoice->status, ['selesai', 'ditolak']))
+        <script>
+            setInterval(() => {
+                if (document.hidden) return;
+
+                // skip kalau user sedang mengetik di input/select/textarea
+                const active = document.activeElement;
+                if (active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName)) return;
+
+                window.location.reload();
+            }, 15000);
+        </script>
+    @endif
 </x-public.layout>
